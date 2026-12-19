@@ -36,3 +36,17 @@ class PairTest(unittest.TestCase):
                 self.assertIsNone(vmos_plus.check_pair(file, file)['checked_magisk_version'])
                 self.assertEqual(vmos_plus.check_pair(file, file, file)['checked_magisk_version'], '30.7')
                 self.assertFalse(vmos_plus.check_pair(file, file, file.parent/'missing')['reference_match'])
+
+    def test_edition_policy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'sample'
+            file.write_bytes(b'x')
+            pin = (1, hashlib.sha256(b'x').hexdigest())
+            with patch.multiple(vmos_plus, APK=pin, ROM=pin, MAGISK=pin, GOOGLE=pin):
+                for edition, magisk in [('standard', None), ('rooted', file)]:
+                    valid = vmos_plus.check_pair(file, file, magisk, file, edition)
+                    self.assertTrue(valid['reference_match'])
+                    self.assertFalse(valid['play_download_tested'])
+                    self.assertFalse(vmos_plus.check_pair(file, file, magisk, None, edition)['reference_match'])
+                    other = None if magisk else file
+                    self.assertFalse(vmos_plus.check_pair(file, file, other, file, edition)['reference_match'])

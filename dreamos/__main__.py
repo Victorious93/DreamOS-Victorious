@@ -40,6 +40,8 @@ def main(argv: list[str] | None = None) -> int:
     p = vs.add_parser("check-plus", help="match VMOS+ Android 15 reference files offline")
     p.add_argument("apk")
     p.add_argument("rom")
+    p.add_argument("--edition", choices=["standard", "rooted"])
+    p.add_argument("--google", help="VMOS+ Android 15 Google Services plugin archive")
     p.add_argument("--magisk", help="optional VMOS+ plugin ZIP to compare offline")
     p = vs.add_parser("check", help="check VMOS Pro ROM zip layout/naming")
     p.add_argument("rom")
@@ -73,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
         elif args.command == "vmos":
             if args.vmos_cmd == "check-plus":
-                report = check_pair(args.apk, args.rom, args.magisk)
+                report = check_pair(args.apk, args.rom, args.magisk, args.google, args.edition)
                 print(json.dumps(report, indent=2))
                 return 0 if report["reference_match"] else 1
             if args.vmos_cmd == "check":

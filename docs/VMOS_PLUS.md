@@ -23,3 +23,14 @@ The global APK uses com.vmos.plus, SDK engine 30064 and ARM64. The guestOSInfo r
 4. If startup stalls, shut down the VM, disable the plugin and retry. See [VMOS+ plugin instructions](https://docs.vmos.app/zh/manual/plugins).
 
 Record the device ABI, client version, system build, first boot, restart and root result separately. No host flashing or host root is required.
+
+## Verify both editions offline
+
+The VMOS+ Google Services plugin for API 35 contains Play Store 53.6.15, Play Services 26.41.62 and Google Services Framework 15. The values below are local filenames for copies of the unmodified files. The client downloads the plugins during setup. No Google or Magisk binaries are included here.
+
+```bash
+python3 -m dreamos vmos check-plus plus.apk android15.7z --edition standard --google google.7z
+python3 -m dreamos vmos check-plus plus.apk android15.7z --edition rooted --google google.7z --magisk plugin.zip
+```
+
+These checks match reference files only. See [the two-guest setup](../guest/README.md) for device tests.

@@ -11,21 +11,76 @@ import android.provider.Settings;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
-import java.io.*;
+
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+
 
 public final class Home extends Activity {
-    private static final int MINT=0xff69f4d8, WHITE=0xfff3f6ff, DIM=0xffadbdd3;
+    static final int MINT=0xff69f4d8, WHITE=0xfff3f6ff, DIM=0xffadbdd3;
     private final List<ResolveInfo> apps=new ArrayList<>();
     private LinearLayout list;
     private ScrollView scroll;
     private EditText query;
-    private TextView status,summary;
-    private Button check;
-    private volatile java.lang.Process probe;
-    private volatile boolean closed;
+    private final Edition edition=new Edition();
+    private TextView summary,storeState;
+    private Button play,aurora,fdroid;
+    private static final String PLAY="com.android.vending", GMS="com.google.android.gms",
+            GSF="com.google.android.gsf", AURORA="com.aurora.store", FDROID="org.fdroid.fdroid";
 
+    void details(String id){
+        open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+id)));
+    }
+    private int availability(String id){
+        try{
+            ApplicationInfo ai=getPackageManager().getApplicationInfo(id,PackageManager.MATCH_DISABLED_COMPONENTS);
+            return ai.enabled && !getPackageManager().isPackageSuspended(id)?2:1;
+        }catch(PackageManager.NameNotFoundException|IllegalArgumentException e){return 0;}
+    }
+    private void launchStore(String id){
+        int state=availability(id);
+        if(state==1){details(id);return;}
+        if(state==2){
+            Intent i=getPackageManager().getLaunchIntentForPackage(id);
+            if(i!=null)open(i); else details(id);
+            return;
+        }
+        if(PLAY.equals(id)){
+            new android.app.AlertDialog.Builder(this).setTitle("Set up Google Play")
+                .setMessage("Shut down this VM. In VMOS+ open VM settings → Plugins, enable Google Services, wait for installation, save and restart the VM.")
+                .setPositiveButton("OK",null).show();
+        }else{
+            open(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://f-droid.org/packages/"+id+"/")));
+        }
+    }
+    private String action(String id,String name){
+        switch(availability(id)){
+            case 2:return name;
+            case 1:return "Manage "+name;
+            default:return "Get "+name;
+        }
+    }
+    private void refreshStores(){
+        String[] names={"Play Store","Play Services","Google Services Framework"};
+        String[] ids={PLAY,GMS,GSF};
+        StringBuilder issues=new StringBuilder();
+        for(int i=0;i<ids.length;i++){
+            int state=availability(ids[i]);
+            if(state!=2){
+                if(issues.length()>0)issues.append("\n");
+                issues.append(names[i]).append(state==0?" missing":" disabled or suspended");
+            }
+        }
+        storeState.setText(issues.length()==0?"Google components installed. Open Play to sign in and test a download.":issues.toString());
+        play.setText(availability(PLAY)==0?"Set up Google Play":action(PLAY,"Google Play"));
+        aurora.setText(action(AURORA,"Aurora"));
+        fdroid.setText(action(FDROID,"F-Droid"));
+    }
+    LinearLayout panel(LinearLayout body){
+        LinearLayout panel=add(body,new LinearLayout(this),0);
+        panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(card(0xff122238));
+        panel.setPadding(dp(12),dp(9),dp(12),dp(9));
+        return panel;
+    }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable card(int color){
         GradientDrawable shape=new GradientDrawable();
@@ -39,15 +94,15 @@ public final class Home extends Activity {
         parent.addView(v,p);
         return v;
     }
-    private TextView label(LinearLayout parent,String text,int size,int color){
+    TextView label(LinearLayout parent,String text,int size,int color){
         TextView v=add(parent,new TextView(this),0);
         v.setText(text); v.setTextSize(size); v.setTextColor(color);
         return v;
     }
-    private LinearLayout row(LinearLayout parent){
+    LinearLayout row(LinearLayout parent){
         return add(parent,new LinearLayout(this),0);
     }
-    private Button button(LinearLayout parent,String text,View.OnClickListener action){
+    Button button(LinearLayout parent,String text,View.OnClickListener action){
         Button b=add(parent,new Button(this),1);
         b.setAllCaps(false); b.setText(text); b.setTextSize(14); b.setTextColor(WHITE);
         b.setBackground(card(0xff20324b)); b.setMinHeight(dp(52));
@@ -55,7 +110,7 @@ public final class Home extends Activity {
         b.setOnTouchListener((v,e)->{v.setAlpha(e.getActionMasked()==MotionEvent.ACTION_DOWN?0.7f:1f);return false;});
         return b;
     }
-    private void open(Intent i){
+    void open(Intent i){
         if(i!=null)try{startActivity(i);return;}catch(ActivityNotFoundException|SecurityException ignored){}
         Toast.makeText(this,"Unavailable in this guest",Toast.LENGTH_SHORT).show();
     }
@@ -71,20 +126,21 @@ public final class Home extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(16),dp(20),dp(16),dp(24));
         scroll.addView(body);
-        label(body,"VICTORIOUS   /   GUEST",12,MINT).setLetterSpacing(0.14f);
+        label(body,"VICTORIOUS   /   "+Edition.NAME,12,MINT).setLetterSpacing(0.14f);
         label(body,"DreamOS",36,WHITE).setTypeface(Typeface.DEFAULT_BOLD);
         summary=label(body,"",14,DIM);
         LinearLayout nav=row(body);
         button(nav,"Settings",v->open(new Intent(Settings.ACTION_SETTINGS)));
         button(nav,"Home app",v->open(new Intent(Settings.ACTION_HOME_SETTINGS)));
-        LinearLayout panel=add(body,new LinearLayout(this),0);
-        panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(card(0xff122238));
-        panel.setPadding(dp(12),dp(9),dp(12),dp(9));
-        label(panel,"Guest root",17,MINT);
-        status=label(panel,"Unchecked. A check requests Magisk access to run id -u once.",14,WHITE);
-        LinearLayout controls=row(panel);
-        button(controls,"Magisk",v->open(getPackageManager().getLaunchIntentForPackage("com.topjohnwu.magisk")));
-        check=button(controls,"Check root",v->verifyRoot());
+        LinearLayout stores=panel(body);
+        label(stores,"App stores",17,MINT);
+        storeState=label(stores,"",14,WHITE);
+        play=button(row(stores),"Google Play",v->launchStore(PLAY));
+        play.setBackground(card(MINT));play.setTextColor(0xff091321);
+        LinearLayout alternatives=row(stores);
+        aurora=button(alternatives,"Aurora",v->launchStore(AURORA));
+        fdroid=button(alternatives,"F-Droid",v->launchStore(FDROID));
+        edition.panel(this,body);
         label(body,"Applications",20,WHITE).setPadding(0,dp(10),0,0);
         query=add(body,new EditText(this),0);query.setSingleLine(true);query.setHint("Search apps");
         query.setTextColor(WHITE);query.setHintTextColor(DIM);query.setTextSize(16);
@@ -102,7 +158,7 @@ public final class Home extends Activity {
         super.onNewIntent(i);query.setText("");query.clearFocus();scroll.scrollTo(0,0);
     }
     @Override protected void onResume(){
-        super.onResume();
+        super.onResume();refreshStores();
         long free=new StatFs(getFilesDir().getPath()).getAvailableBytes();
         summary.setText(String.format(Locale.getDefault(),"Android %s   •   %.1f GiB free",android.os.Build.VERSION.RELEASE,free/1073741824.0));
         apps.clear();
@@ -124,29 +180,9 @@ public final class Home extends Activity {
             item.setCompoundDrawablePadding(dp(14));item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(dp(12),dp(9),dp(12),dp(9));item.setBackground(card(0xff112035));
             item.setOnClickListener(v->open(Intent.makeMainActivity(new ComponentName(ai.packageName,ai.name))));
-            item.setOnLongClickListener(v->{open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,android.net.Uri.parse("package:"+ai.packageName)));return true;});
+            item.setOnLongClickListener(v->{edition.appMenu(this,title,ai.packageName);return true;});
         }
         if(list.getChildCount()==0)label(list,"No matching apps",15,DIM);
     }
-    private void verifyRoot(){
-        check.setEnabled(false);status.setText("Waiting for Magisk approval…");
-        new Thread(()->{
-            String message="Root unavailable or denied.";
-            try{
-                probe=new ProcessBuilder("su","-c","/system/bin/id -u").start();
-                probe.getOutputStream().close();
-                if(!closed && probe.waitFor(30,TimeUnit.SECONDS)){
-                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(probe.getInputStream()))){
-                        if(probe.exitValue()==0 && "0".equals(reader.readLine()))message="Verified UID 0 for this check. Revoke access in Magisk when finished.";
-                    }
-                }else message="Timed out. Check Magisk permissions.";
-            }catch(InterruptedException e){Thread.currentThread().interrupt();}
-            catch(IOException|SecurityException ignored){}
-            finally{stopProbe();}
-            String result=message;
-            if(!closed)runOnUiThread(()->{status.setText(result);check.setEnabled(true);});
-        },"GuestRootCheck").start();
-    }
-    private void stopProbe(){java.lang.Process p=probe;if(p!=null && p.isAlive())p.destroyForcibly();}
-    @Override protected void onDestroy(){closed=true;stopProbe();super.onDestroy();}
+    @Override protected void onDestroy(){edition.stop();super.onDestroy();}
 }
