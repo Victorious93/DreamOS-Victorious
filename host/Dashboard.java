@@ -69,14 +69,14 @@ public final class Dashboard extends Activity {
         LinearLayout l=card(p);
         title(l,root?"02    /    MAGISK":"01    /    NO ROOT",11,root?LILAC:MINT,0).setLetterSpacing(.13f);
         title(l,"DreamOS "+name,23,INK,8);
-        line(l,root?"Google Play, Superuser controls and VictorSuite.":"Google Play, VictorFiles and ShizukuV with optional ADB access.",15,SUB,7);
+        line(l,root?"Google Play, Superuser controls and VictorSuite.":"Google Play, VictorFiles, VictorGPS and ShizukuV with optional ADB access.",15,SUB,7);
         LinearLayout actions=group(l,false,15);
         button(actions,"Setup",0xff253b50,v->new AlertDialog.Builder(this).setTitle("Set up "+name)
             .setMessage("1. Open VMOS+ → New VM → Local. Pick the original Android 15 .7z. Create a separate VM for each edition.\n\n2. Boot once, shut down and open VM settings → Plugins. Enable Google Services. "+
                 (root?"Enable Magisk, save and restart.":"Leave Magisk off, save and restart.")+
                 "\n\n3. Return here and save the "+(root?"ZIP":"APK")+". Transfer it to this guest using VMOS+ file transfer. "+
                 (root?"In the guest open Magisk → Modules → Install from storage. Choose the ZIP and restart.":"Open the APK in the guest and install it.")+
-                "\n\n4. Open DreamOS → Victorious fleet. Save and install only the tools you want. ShizukuV and VictorFiles are test builds.")
+                "\n\n4. Open DreamOS → Victorious fleet. Save and install only the tools you want. ShizukuV, VictorFiles and VictorGPS are test builds.")
             .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null).show());
         button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.3.0-Magisk.zip":"DreamOS-Standard-0.3.0.apk"));
     }

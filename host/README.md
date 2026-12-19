@@ -31,4 +31,4 @@ The script compiles the new DEX, copies the original files, moves the launcher f
 1. On an empty ARM64 test host verify the dashboard and navigation into VMOS+. Return with Back and verify the file picker. Confirm the correct ROM passes and a partial download fails.
 2. Export the two packages. Compare SHA-256 with the matching local outputs. Cancel a second export and confirm the dashboard stays usable.
 3. Test guest imports, first boot, restart, Play downloads, recovery and local backups independently. Confirm Standard lacks root and Rooted grants and denies access per app in Magisk.
-4. Verify each fleet APK opens inside the guest. Check ShizukuV separately with compatible clients. No claim of Binder interoperability follows from successful installation.
+4. Verify each fleet APK opens inside the guest. Check ShizukuV separately with compatible clients. For VictorGPS, select it as the mock location app in the guest and confirm a guest map app shows the chosen point. No claim of Binder interoperability follows from successful installation.

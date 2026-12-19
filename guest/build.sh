@@ -18,7 +18,7 @@ else
     sed 's/label="DreamOS"/label="DreamOS Rooted"/' AndroidManifest.xml > "$tmp/AndroidManifest.xml"
 fi
 mkdir -p "$tmp/assets/dreamos"
-for app in ShizukuV VictorFiles VictorSuite; do
+for app in ShizukuV VictorFiles VictorGPS VictorSuite; do
     if [[ $app == VictorSuite && $edition == standard ]]; then continue; fi
     cp "$FLEET_APKS/$app.apk" "$tmp/assets/dreamos/"
     "$bt/apksigner" verify --min-sdk-version 35 --max-sdk-version 35 "$tmp/assets/dreamos/$app.apk"
