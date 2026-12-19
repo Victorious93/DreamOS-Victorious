@@ -142,7 +142,8 @@ public final class Home extends Activity {
         LinearLayout nav=row(body);
         button(nav,"Settings",v->open(new Intent(Settings.ACTION_SETTINGS)));
         button(nav,"Home app",v->open(new Intent(Settings.ACTION_HOME_SETTINGS)));
-        button(row(body),"Victorious fleet   •   Apps and tools",v->fleet.show());
+        button(row(body),"Control Center",v->dev.victorious.tools.ControlCenter.show(this,Edition.NAME));
+        button(row(body),"Fleet Manager   •   Apps and updates",v->fleet.show());
         LinearLayout stores=panel(body);
         label(stores,"App stores",17,MINT);
         storeState=label(stores,"",14,WHITE);
