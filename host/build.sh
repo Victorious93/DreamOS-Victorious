@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 : "${ANDROID_HOME:?}" "${VMOS_BASE:?}" "${HOST_KEYSTORE:?}" "${HOST_PASSWORD:?}"
 bt="$ANDROID_HOME/build-tools/${BUILD_TOOLS:-36.0.0}"
 sdk="$ANDROID_HOME/platforms/android-35/android.jar"
-out="../build/DreamOS-VMOS-0.4.0-test.apk"
+out="../build/DreamOS-VMOS-0.5.0-test.apk"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes" "$tmp/dex"

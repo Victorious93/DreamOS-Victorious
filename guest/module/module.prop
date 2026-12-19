@@ -1,6 +1,6 @@
 id=dreamos_victorious_guest
 name=DreamOS Victorious • Android 15 guest
-version=0.4.0
-versionCode=4
+version=0.5.0
+versionCode=5
 author=Victorious
 description=DreamOS Rooted, Google Play diagnostics and per-app Magisk shortcuts for VMOS+ Android 15 ARM64. No host changes.

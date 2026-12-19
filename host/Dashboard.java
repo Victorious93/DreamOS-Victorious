@@ -78,9 +78,9 @@ public final class Dashboard extends Activity {
                 (root?"Enable Magisk, save and restart.":"Leave Magisk off, save and restart.")+
                 "\n\n3. Return here and save the "+(root?"ZIP":"APK")+". Transfer it to this guest using VMOS+ file transfer. "+
                 (root?"In the guest open Magisk → Modules → Install from storage. Choose the ZIP and restart.":"Open the APK in the guest and install it.")+
-                "\n\n4. Open DreamOS → Victorious fleet. Save and install only the tools you want. ShizukuV, VictorFiles and VictorGPS are test builds.")
+                "\n\n4. Open DreamOS → Fleet Manager. Save and install only the tools you want. ShizukuV, VictorFiles, VictorGPS and VictorRoot (Rooted only) are test builds.")
             .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null).show());
-        button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.4.0-Magisk.zip":"DreamOS-Standard-0.4.0.apk"));
+        button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.5.0-Magisk.zip":"DreamOS-Standard-0.5.0.apk"));
     }
     @Override public void onCreate(Bundle saved){
         setTheme(android.R.style.Theme_Material_NoActionBar);
@@ -132,7 +132,7 @@ public final class Dashboard extends Activity {
         title(p,"Guest setup",21,INK,23);
         line(p,"Use one fresh virtual machine per edition.",14,SUB,5);
         edition(p,false);edition(p,true);
-        line(p,"Local test build  ·  DreamOS 0.4.0  /  VMOS+ 1.2.3.3",12,SUB,19);
+        line(p,"Local test build  ·  DreamOS 0.5.0  /  VMOS+ 1.2.3.3",12,SUB,19);
         setContentView(scroll);
     }
     @Override protected void onResume(){

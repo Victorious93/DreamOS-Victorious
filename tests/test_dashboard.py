@@ -14,15 +14,15 @@ class DashboardTests(unittest.TestCase):
     def test_exports_match_build(self):
         source = (ROOT / 'host/Dashboard.java').read_text()
         build = (ROOT / 'guest/build.sh').read_text()
-        for name in ('DreamOS-Standard-0.4.0.apk', 'DreamOS-Rooted-0.4.0-Magisk.zip'):
+        for name in ('DreamOS-Standard-0.5.0.apk', 'DreamOS-Rooted-0.5.0-Magisk.zip'):
             self.assertIn(name, source)
             self.assertIn(name, build)
             self.assertIn(name, (ROOT / 'host/package_host.py').read_text())
 
     def test_fleet_pins(self):
         lines = (ROOT / 'guest/fleet.sha256').read_text().splitlines()
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         self.assertEqual({line.split()[1] for line in lines},
-                         {'VictorSuite.apk', 'VictorFiles.apk', 'VictorGPS.apk', 'ShizukuV.apk'})
+                         {'VictorRoot.apk', 'VictorSuite.apk', 'VictorFiles.apk', 'VictorGPS.apk', 'ShizukuV.apk'})
         for line in lines:
             self.assertRegex(line, r'^[a-f0-9]{64}  [A-Za-z]+\.apk$')
