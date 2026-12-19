@@ -20,9 +20,11 @@ jobs:
           python -m pip install --upgrade pip ruff
           sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Ruff (pyflakes + errors)
-        run: ruff check --select E9,F dreamos tests
+        run: ruff check --select E9,F dreamos tests host
       - name: ShellCheck
-        run: shellcheck scripts/*.sh
+        run: |
+          shellcheck scripts/*.sh guest/build.sh host/build.sh
+          shellcheck --shell=sh guest/module/customize.sh
       - name: Unit tests
         run: bash scripts/test.sh
       - name: Profile templates still rejected

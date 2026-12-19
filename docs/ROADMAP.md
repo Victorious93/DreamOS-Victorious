@@ -61,3 +61,8 @@ Revised order (all "planned" unless marked):
 - **V5 – Releases:** only after a confirmed import + boot on a named VMOS version. Proprietary base ROMs are not redistributed; ship an overlay + instructions instead.
 
 - 2026-10-17: V1 host tools implemented on branch feature/vmos-pro-v1 (synthetic tests only). Next: V2 needs Don's VMOS Pro backup zip + an on-device import test.
+
+## Status check — 2026-12-19
+- 0.3.0 (PR #4) moved the virtual target to VMOS+ global 1.2.3.3 with the Android 15 ARM64 reference image (build 20030), keeping the original 7z intact. Added offline reference checks, the DreamOS Home Standard/Rooted guest packages and a host setup dashboard test build. 68 host tests pass in CI.
+- CI now also compiles the guest and host Java against Android platform 35 (compile only).
+- Next gate is a device test on an ARM64 phone: the numbered checks in guest/README.md and host/README.md. No ROM, image or boot test exists yet.
