@@ -9,7 +9,7 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-import java.security.MessageDigest;
+
 import java.util.Locale;
 import dev.victorious.tools.Export;
 
@@ -17,10 +17,12 @@ public final class Dashboard extends Activity {
     static final int BG=0xff08131d, CARD=0xff122230, INK=0xffeff7ff, SUB=0xffb1c6d7,
         MINT=0xff65edc9, LILAC=0xffc6b2ff;
     static final String ROM="https://github.com/vmos-dev/vmos-plus-roms/releases/download/vmos-vmos-plus-file-47-1707e3e9bcf9/vmos-api35-arm64-user-20030.7z";
-    static final String DIGEST="1707e3e9bcf9a2441405ec66890f8aa8608b7e83bb4233cd6823a04ad070e4dc";
     final Export exporter=new Export(this);
     TextView info,check;
-    Button choose;
+    Button choose,saveRom;
+    File recovered;
+    volatile boolean cancelling;
+    boolean running;
     volatile boolean closed;
     int d(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     GradientDrawable shape(int start,int end){
@@ -78,7 +80,7 @@ public final class Dashboard extends Activity {
                 (root?"In the guest open Magisk → Modules → Install from storage. Choose the ZIP and restart.":"Open the APK in the guest and install it.")+
                 "\n\n4. Open DreamOS → Victorious fleet. Save and install only the tools you want. ShizukuV, VictorFiles and VictorGPS are test builds.")
             .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null).show());
-        button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.3.0-Magisk.zip":"DreamOS-Standard-0.3.0.apk"));
+        button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.4.0-Magisk.zip":"DreamOS-Standard-0.4.0.apk"));
     }
     @Override public void onCreate(Bundle saved){
         setTheme(android.R.style.Theme_Material_NoActionBar);
@@ -106,19 +108,31 @@ public final class Dashboard extends Activity {
         line(words,"Create, start and back up your guests.",14,0xffc1dce1,7);
         band.addView(new Layers(this),new FrameLayout.LayoutParams(d(100),d(88),Gravity.END|Gravity.CENTER_VERTICAL));
         button(hero,"Open VMOS+    →",MINT,v->manager());
+        button(hero,"Control Center",0xff253b50,v->dev.victorious.tools.ControlCenter.show(this,"Host"));
         LinearLayout rom=card(p);
         title(rom,"Android 15   /   ARM64",19,INK,0);
         check=line(rom,"Build 20030  ·  818 MiB  ·  Keep the .7z intact",14,SUB,6);
         LinearLayout actions=group(rom,false,14);
         button(actions,"Get ROM",0xff253b50,v->go(new Intent(Intent.ACTION_VIEW,Uri.parse(ROM))));
         choose=button(actions,"Check file",0xff253b50,v->{
+            if(running){cancelling=true;choose.setEnabled(false);return;}
             try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),812);}
             catch(ActivityNotFoundException e){check.setText("No Android document picker found.");}
         });
+        saveRom=button(rom,"Save recovered .7z",MINT,v->{
+            try{
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),813);
+            }catch(ActivityNotFoundException e){check.setText("No document picker available.");}
+        });
+        saveRom.setVisibility(View.GONE);
+        File[] old=getCacheDir().listFiles((dir,name)->name.startsWith("dream-recover-"));
+        if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
         title(p,"Guest setup",21,INK,23);
         line(p,"Use one fresh virtual machine per edition.",14,SUB,5);
         edition(p,false);edition(p,true);
-        line(p,"Local test build  ·  DreamOS 0.3.0  /  VMOS+ 1.2.3.3",12,SUB,19);
+        line(p,"Local test build  ·  DreamOS 0.4.0  /  VMOS+ 1.2.3.3",12,SUB,19);
         setContentView(scroll);
     }
     @Override protected void onResume(){
@@ -130,27 +144,77 @@ public final class Dashboard extends Activity {
         super.onActivityResult(code,result,data);
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
         if(code==Export.REQUEST){exporter.finish(uri);return;}
-        if(code!=812||uri==null||!"content".equals(uri.getScheme()))return;
-        choose.setEnabled(false);check.setText("Checking the selected ROM…");
-        new Thread(()->{
-            String msg;
-            try(InputStream in=getContentResolver().openInputStream(uri)){
-                if(in==null)throw new IOException();
-                byte[] buf=new byte[262144];long total=0;
-                MessageDigest hash=MessageDigest.getInstance("SHA-256");
-                for(int n;(n=in.read(buf))!=-1;){
-                    if(closed)return;
-                    total+=n;if(total>857353983L)break;hash.update(buf,0,n);
-                }
-                StringBuilder hex=new StringBuilder();
-                for(byte b:hash.digest())hex.append(String.format(Locale.ROOT,"%02x",b&255));
-                msg=total==857353983L&&DIGEST.contentEquals(hex)?"Verified · Android 15 build 20030. Choose New VM → Local in VMOS+.":"Different or incomplete file. Expected Android 15 build 20030.";
-            }catch(Exception e){msg="Unable to read this file. Choose a local copy.";}
-            String resultText=msg;
-            if(!closed)runOnUiThread(()->{check.setText(resultText);choose.setEnabled(true);});
-        },"DreamROM").start();
+        if(uri==null || !"content".equals(uri.getScheme()) || running)return;
+        if(code==813){
+            if(recovered==null){check.setText("Check the ZIP again to prepare a verified copy.");return;}
+            File file=recovered;
+            recovered=null;
+            setBusy(true,"Saving the verified ROM…");
+            choose.setEnabled(false);
+            new Thread(()->{
+                String msg;
+                try{
+                    try(InputStream in=new FileInputStream(file);
+                        OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null || file.length()!=RomCheck.SIZE)throw new IOException();
+                        byte[] buffer=new byte[262144];
+                        for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);
+                    }
+                    msg="Saved. Choose New VM → Local in VMOS+ and select the new .7z.";
+                }catch(Exception e){msg="Save failed. Remove the incomplete copy and check the source ZIP again.";}
+                finally{file.delete();}
+                final String resultText=msg;
+                runOnUiThread(()->{if(!closed)setBusy(false,resultText);});
+            },"SaveROM").start();
+            return;
+        }
+        if(code!=812)return;
+        discard();
+        cancelling=false;
+        setBusy(true,"Reading the selected file…");
+        new Thread(()->inspect(uri),"DreamROM").start();
     }
-    @Override protected void onDestroy(){closed=true;super.onDestroy();}
+    void setBusy(boolean busy,String message){
+        running=busy;
+        choose.setText(busy?"Cancel":"Check file");
+        choose.setEnabled(true);
+        check.setText(message);
+        saveRom.setVisibility(recovered!=null && !busy?View.VISIBLE:View.GONE);
+    }
+    void inspect(Uri uri){
+        File temp=null;
+        RomCheck.State state=null;
+        try(InputStream in=getContentResolver().openInputStream(uri)){
+            if(in==null)throw new IOException();
+            temp=File.createTempFile("dream-recover-",".tmp",getCacheDir());
+            state=RomCheck.inspect(in,temp,p->{
+                if(closed || cancelling)throw new InterruptedIOException();
+                runOnUiThread(()->{if(!closed)check.setText("Checking build 20030  ·  "+p+"%");});
+            });
+        }catch(Exception e){state=null;}
+        final File file=temp;
+        final RomCheck.State result=state;
+        runOnUiThread(()->{
+            if(file!=null && (closed || cancelling || result!=RomCheck.State.WRAPPED))file.delete();
+            if(closed)return;
+            if(cancelling){setBusy(false,"Cancelled. The source is unchanged.");return;}
+            if(result==null){setBusy(false,"Read failed. Check local storage, download completion and file access.");return;}
+            String msg;
+            switch(result){
+                case VERIFIED: msg="Verified · Build 20030. Choose New VM → Local in VMOS+."; break;
+                case WRAPPED: recovered=file;msg="Verified ROM inside a ZIP. Save the .7z below and import that copy.";break;
+                case SHORT: msg="Too short for build 20030. Check whether the download finished.";break;
+                case LARGE: msg="Larger than build 20030. Check the selected version.";break;
+                case ZIP: msg="ZIP does not contain a single supported .7z. Use the ROM file, not a module or backup.";break;
+                case OTHER: msg="Expected a 7z archive. Check for a download page or another file type.";break;
+                case SPACE: msg="Free at least 882 MiB for a temporary ROM copy, plus space to save it.";break;
+                default: msg="Size matches but SHA-256 differs. Download build 20030 again.";
+            }
+            setBusy(false,msg);
+        });
+    }
+    void discard(){if(recovered!=null){recovered.delete();recovered=null;}}
+    @Override protected void onDestroy(){closed=true;discard();super.onDestroy();}
     static final class Layers extends View {
         final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         Layers(Context c){super(c);}

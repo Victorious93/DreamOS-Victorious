@@ -25,7 +25,7 @@ for app in ShizukuV VictorFiles VictorGPS VictorSuite; do
 done
 (cd "$tmp/assets/dreamos" && sha256sum -c --ignore-missing "$OLDPWD/fleet.sha256")
 "$bt/aapt2" link -A "$tmp/assets" -0 apk --manifest "$tmp/AndroidManifest.xml" -I "$sdk" -o "$tmp/app.apk" "$tmp/res.zip"
-javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java ../shared/Export.java "$edition/Edition.java"
+javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java ../shared/Export.java ../shared/ControlCenter.java "$edition/Edition.java"
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
 "$bt/d8" --lib "$sdk" --min-api 35 --output "$tmp/dex" "$tmp/app.jar"
 jar uf "$tmp/app.apk" -C "$tmp/dex" classes.dex
@@ -39,7 +39,7 @@ mkdir -p "$(dirname "$apk")"
 "$bt/aapt2" dump badging "$apk" > "$tmp/badging"
 grep -F "launchable-activity: name='dev.victorious.dreamos.home.Home'" "$tmp/badging"
 if [[ $edition = standard ]]; then
-    cp "$apk" ../build/DreamOS-Standard-0.3.0.apk
+    cp "$apk" ../build/DreamOS-Standard-0.4.0.apk
     continue
 fi
 python3 - "$tmp/package" <<'PY'
@@ -47,7 +47,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import sys
 root = Path(sys.argv[1])
-out = Path('../build/DreamOS-Rooted-0.3.0-Magisk.zip')
+out = Path('../build/DreamOS-Rooted-0.4.0-Magisk.zip')
 with ZipFile(out, 'w', compression=ZIP_DEFLATED) as package:
     for file in sorted(root.rglob('*')):
         if file.is_file():
@@ -63,9 +63,9 @@ python3 - <<'PY'
 from io import BytesIO
 from zipfile import ZipFile
 
-with ZipFile('../build/DreamOS-Rooted-0.3.0-Magisk.zip') as module:
+with ZipFile('../build/DreamOS-Rooted-0.4.0-Magisk.zip') as module:
     rooted = BytesIO(module.read('system/app/DreamOSHome/DreamOSHome.apk'))
-for package, privileged in [('../build/DreamOS-Standard-0.3.0.apk', False), (rooted, True)]:
+for package, privileged in [('../build/DreamOS-Standard-0.4.0.apk', False), (rooted, True)]:
     with ZipFile(package) as apk:
         dex = b''.join(apk.read(n) for n in apk.namelist() if n.endswith('.dex'))
         for marker in (b'com.topjohnwu.magisk', b'/system/bin/id -u', b'Ljava/lang/ProcessBuilder;'):

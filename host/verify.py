@@ -19,7 +19,7 @@ def validate():
             (line.split() for line in (root / 'guest/fleet.sha256').read_text().splitlines())}
     base = Path(os.environ['VMOS_BASE'])
     assert digest(base.read_bytes()) == BASE_HASH
-    with ZipFile(base) as original, ZipFile(build / 'DreamOS-VMOS-0.3.0-test.apk') as host:
+    with ZipFile(base) as original, ZipFile(build / 'DreamOS-VMOS-0.4.0-test.apk') as host:
         assert host.testzip() is None
         assert len(host.namelist()) == len(set(host.namelist()))
         for name in original.namelist():
@@ -30,8 +30,8 @@ def validate():
         assert DASH.replace('.', '/').encode() in host.read('classes2.dex')
         assert MAIN.encode() in host.read('classes2.dex')
         assert MAIN.replace('.', '/').encode() in host.read('classes.dex')
-        for rooted, filename in [(False, 'DreamOS-Standard-0.3.0.apk'),
-                                 (True, 'DreamOS-Rooted-0.3.0-Magisk.zip')]:
+        for rooted, filename in [(False, 'DreamOS-Standard-0.4.0.apk'),
+                                 (True, 'DreamOS-Rooted-0.4.0-Magisk.zip')]:
             data = host.read('assets/dreamos/'+filename)
             assert data == (build/filename).read_bytes()
             if rooted:

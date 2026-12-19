@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 ### Added
+- DreamOS 0.4.0 test builds add a host and guest Control Center, ROM progress and cancellation, file-specific errors and single-image ZIP recovery for verified build 20030.
 - VictorGPS (com.victorious.gps, v0.1.0-debug pre-release APK, SHA-256 pinned in guest/fleet.sha256) as an included fleet app in both guest editions, for mock-location app testing. It needs no root and works only after it is chosen as the mock location app in the guest's Developer options. Untested inside a VMOS+ guest.
 
 ## 0.3.0 — VMOS+ Android 15 guest tooling (PR #4, merged 2026-12-19)

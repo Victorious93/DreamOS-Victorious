@@ -76,5 +76,5 @@ if __name__ == '__main__':
                 content = patch(content)
             dst.writestr(item, content)
         dst.write(sys.argv[2], "classes2.dex", ZIP_STORED)
-        for file in ("DreamOS-Standard-0.3.0.apk", "DreamOS-Rooted-0.3.0-Magisk.zip"):
+        for file in ("DreamOS-Standard-0.4.0.apk", "DreamOS-Rooted-0.4.0-Magisk.zip"):
             dst.write(Path("../build")/file, "assets/dreamos/"+file, ZIP_STORED)
