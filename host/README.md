@@ -32,3 +32,19 @@ The script compiles the new DEX, copies the original files, moves the launcher f
 2. Export the two packages. Compare SHA-256 with the matching local outputs. Cancel a second export and confirm the dashboard stays usable.
 3. Test guest imports, first boot, restart, Play downloads, recovery and local backups independently. Confirm Standard lacks root and Rooted grants and denies access per app in Magisk.
 4. Verify each fleet APK opens inside the guest. Check ShizukuV separately with compatible clients. For VictorGPS, select it as the mock location app in the guest and confirm a guest map app shows the chosen point. No claim of Binder interoperability follows from successful installation.
+
+## 0.4.0 ROM recovery
+
+Check file streams the selected content and compares it to VMOS+ Android 15 build 20030. A direct match can be imported in the original VM manager. A mismatch means the file differs from this specific release. Other valid images can also fail this check.
+
+A ZIP containing just the pinned 7z (optionally inside a folder) can be recovered. The checker reads only the first regular entry, caps output at the expected ROM size and checks the SHA-256 before offering Save recovered .7z. It never writes archive paths or modifies the source. Keep about 2 GiB available for the temporary file and saved copy, plus space for the VM itself. A cache copy is discarded after export, when another check starts or when the dashboard closes. If a save fails, remove the incomplete copy and repeat. Keep the dashboard open while saving.
+
+The Control Center shows process CPU relative to one core, proportional memory (PSS), Android system RAM and data storage. Process figures cover the dashboard process only. Copy report uses the device clipboard and does not include file paths or account information.
+
+To run the full file test from the repository root with JDK 17+, set ROM_PATH to the original Android 15 build 20030 archive. Allow 2 GiB of temporary storage.
+
+```bash
+mkdir -p build/check
+javac --release 11 -d build/check host/RomCheck.java tests/RomCheckTest.java
+java -cp build/check dev.victorious.dreamos.host.RomCheckTest "$ROM_PATH"
+```
