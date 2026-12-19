@@ -13,6 +13,7 @@ final class Fleet {
     private static final String[][] APPS={
         {"ShizukuV","com.victorious.shizukuv","ShizukuV","Start manually with guest ADB or Magisk. Only compatible clients can connect. Approve each app separately."},
         {"VictorFiles","ai.victorious.filemanager.debug","VictorFiles","Files, archives and APK tools. Grant access only to the folders you need."},
+        {"VictorGPS","com.victorious.gps","victorgps","Mock location for app testing. After installing, choose it in Developer options → Select mock location app. Every app in this guest sees the mock location while it runs, and apps can detect it."},
         {"VictorSuite","com.termux","VictorSuite","Terminal and Linux tools. Shares its package ID with Termux. Keep an existing Termux installation if you need its data."},
         {"DroidCommand AI","ai.droidcommand.app","droidcommand-AI","Optional device assistant. Set up permissions inside this guest."},
         {"Victorious Mesh","com.victorious.mesh","victorious-mesh","Optional guest network client."}
