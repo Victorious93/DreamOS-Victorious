@@ -21,6 +21,16 @@ public final class Home extends Activity {
     private LinearLayout list;
     private ScrollView scroll;
     private EditText query;
+    private final dev.victorious.tools.Export exporter=new dev.victorious.tools.Export(this);
+    private final Fleet fleet=new Fleet(this,exporter);
+    @Override protected void onSaveInstanceState(Bundle out){
+        super.onSaveInstanceState(out);out.putString("export",exporter.pending());
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==dev.victorious.tools.Export.REQUEST)
+            exporter.finish(result==RESULT_OK && data!=null?data.getData():null);
+    }
     private final Edition edition=new Edition();
     private TextView summary,storeState;
     private Button play,aurora,fdroid;
@@ -115,7 +125,7 @@ public final class Home extends Activity {
         Toast.makeText(this,"Unavailable in this guest",Toast.LENGTH_SHORT).show();
     }
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);if(state!=null)exporter.restore(state.getString("export"));
         scroll=new ScrollView(this);
         scroll.setBackgroundColor(0xff091321);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{
@@ -132,6 +142,7 @@ public final class Home extends Activity {
         LinearLayout nav=row(body);
         button(nav,"Settings",v->open(new Intent(Settings.ACTION_SETTINGS)));
         button(nav,"Home app",v->open(new Intent(Settings.ACTION_HOME_SETTINGS)));
+        button(row(body),"Victorious fleet   •   Apps and tools",v->fleet.show());
         LinearLayout stores=panel(body);
         label(stores,"App stores",17,MINT);
         storeState=label(stores,"",14,WHITE);
