@@ -5,13 +5,13 @@ What is known [Likely, community guides; never confirmed by a real import here]:
 - The ROM is a plain file tree with system/build.prop; file modes and symlinks matter.
 - Path/file names with spaces or special characters fail to import.
 Repacks preserve each original entry's order, compression method, timestamps,
-external attributes (Unix mode / symlink bit) and create_system. Whether a
+external attributes (Unix mode / symlink bit) and create_system. Entries are
+streamed in chunks, so memory use does not grow with ROM size. Whether a
 Linux-made repack imports in VMOS Pro is UNTESTED.
 """
 from __future__ import annotations
 
 import hashlib
-import io
 import json
 import re
 import shutil
@@ -32,6 +32,8 @@ ALLOWED_DEST_ROOTS = ("system/app/", "system/priv-app/", "system/media/", "syste
 ALLOWED_MODES = {"0644": 0o644, "0755": 0o755}
 FIXED_DATE = (2020, 1, 1, 0, 0, 0)
 MAX_ENTRIES = 200_000
+CHUNK = 1024 * 1024
+_ENC = {"encoding": "utf-8", "errors": "surrogateescape"}
 
 
 class VmosError(ValueError):
@@ -102,6 +104,8 @@ def _check_entries(zf: zipfile.ZipFile, errors: list, warnings: list, where: str
 def _find_nested(zf: zipfile.ZipFile) -> tuple[str | None, str | None]:
     files = [i for i in zf.infolist() if not i.is_dir()]
     if len(files) == 1 and files[0].filename.lower().endswith((".zip", ".7z")):
+        if files[0].flag_bits & 0x1:  # encrypted: reported by _check_entries, cannot be sniffed
+            return files[0].filename, "unknown"
         with zf.open(files[0]) as fh:
             head = fh.read(6)
         if head == SEVEN_Z_MAGIC:
@@ -120,24 +124,33 @@ def check_rom(path: str | Path) -> Layout:
     if path.suffix.lower() != ".zip":
         errors.append("outer ROM file must be a .zip")
     try:
-        with zipfile.ZipFile(path) as zf:
-            _check_entries(zf, errors, warnings, "outer")
-            nested, kind = _find_nested(zf)
-            total = len(zf.infolist())
-            if kind == "7z":
-                warnings.append("nested .7z cannot be inspected with the stdlib; inner layout unchecked")
-            elif kind == "unknown":
-                errors.append(f"nested archive {nested!r} is neither zip nor 7z")
-            elif kind == "zip":
+        outer = zipfile.ZipFile(path)
+    except zipfile.BadZipFile as exc:
+        errors.append(f"not a valid zip: {exc}")
+        return Layout(None, None, errors, warnings, props, 0)
+    except OSError as exc:
+        errors.append(f"cannot read ROM file: {exc}")
+        return Layout(None, None, errors, warnings, props, 0)
+    nested = kind = None
+    total = 0
+    with outer as zf:
+        _check_entries(zf, errors, warnings, "outer")
+        nested, kind = _find_nested(zf)
+        total = len(zf.infolist())
+        if kind == "7z":
+            warnings.append("nested .7z cannot be inspected with the stdlib; inner layout unchecked")
+        elif kind == "unknown":
+            errors.append(f"nested archive {nested!r} is neither zip nor 7z")
+        elif kind == "zip":
+            try:
                 with _inner_zip(zf, nested) as inner:
                     _check_entries(inner, errors, warnings, nested)
                     total = len(inner.infolist())
                     props = _read_props(inner, errors)
-            else:
-                props = _read_props(zf, errors)
-    except zipfile.BadZipFile as exc:
-        errors.append(f"not a valid zip: {exc}")
-        return Layout(None, None, errors, warnings, props, 0)
+            except zipfile.BadZipFile as exc:
+                errors.append(f"nested archive {nested!r} is not a valid zip: {exc}")
+        else:
+            props = _read_props(zf, errors)
     return Layout(nested, kind, errors, warnings, props, total)
 
 
@@ -156,10 +169,14 @@ class _inner_zip:
 
     def __enter__(self) -> zipfile.ZipFile:
         self.tmp = tempfile.TemporaryFile()
-        with self.outer.open(self.name) as src:
-            shutil.copyfileobj(src, self.tmp, 1024 * 1024)
-        self.tmp.seek(0)
-        self.zf = zipfile.ZipFile(self.tmp)
+        try:
+            with self.outer.open(self.name) as src:
+                shutil.copyfileobj(src, self.tmp, CHUNK)
+            self.tmp.seek(0)
+            self.zf = zipfile.ZipFile(self.tmp)
+        except BaseException:
+            self.tmp.close()
+            raise
         return self.zf
 
     def __exit__(self, *exc):
@@ -167,16 +184,23 @@ class _inner_zip:
         self.tmp.close()
 
 
+def _sha256_stream(fh) -> str:
+    h = hashlib.sha256()
+    for block in iter(lambda: fh.read(CHUNK), b""):
+        h.update(block)
+    return h.hexdigest()
+
+
 def _hash_entries(zf: zipfile.ZipFile, prefix: str = "") -> dict:
     out = {}
     for info in zf.infolist():
         if info.is_dir():
             continue
-        h = hashlib.sha256()
+        if info.flag_bits & 0x1:
+            raise VmosError(f"encrypted entry {info.filename!r} cannot be read")
         with zf.open(info) as fh:
-            for block in iter(lambda: fh.read(1024 * 1024), b""):
-                h.update(block)
-        out[prefix + info.filename] = {"sha256": h.hexdigest(), "size": info.file_size, "mode": _mode(info),
+            digest = _sha256_stream(fh)
+        out[prefix + info.filename] = {"sha256": digest, "size": info.file_size, "mode": _mode(info),
                                        "symlink": _is_symlink(info)}
     return out
 
@@ -191,7 +215,8 @@ def list_rom(path: str | Path) -> dict:
                 out[f.relative_to(path).as_posix()] = {"sha256": hashlib.sha256(str(f.readlink()).encode()).hexdigest(),
                                                        "size": len(str(f.readlink())), "mode": None, "symlink": True}
             elif f.is_file():
-                h = hashlib.sha256(f.read_bytes()).hexdigest()
+                with f.open("rb") as fh:
+                    h = _sha256_stream(fh)
                 out[f.relative_to(path).as_posix()] = {"sha256": h, "size": f.stat().st_size,
                                                        "mode": oct(f.stat().st_mode & 0o7777), "symlink": False}
         return out
@@ -261,8 +286,13 @@ def load_overlay(directory: str | Path) -> dict:
 
 
 def edit_build_prop(text: str, sets: dict, removes: list) -> str:
+    """Apply set/remove edits; preserves CRLF line endings if the file uses them."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines = text.replace("\r\n", "\n").split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
     out, done = [], set()
-    for line in text.splitlines():
+    for line in lines:
         key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
         if key in removes:
             continue
@@ -276,7 +306,7 @@ def edit_build_prop(text: str, sets: dict, removes: list) -> str:
     if new:
         out.append("# DreamOS Victorious overlay")
         out.extend(f"{k}={sets[k]}" for k in new)
-    return "\n".join(out) + "\n"
+    return eol.join(out) + eol
 
 
 def _clone_info(info: zipfile.ZipInfo) -> zipfile.ZipInfo:
@@ -297,8 +327,45 @@ def _new_info(name: str, mode: int) -> zipfile.ZipInfo:
     return info
 
 
+def _dir_info(name: str) -> zipfile.ZipInfo:
+    info = zipfile.ZipInfo(name, date_time=FIXED_DATE)
+    info.compress_type = zipfile.ZIP_STORED
+    info.create_system = 3
+    info.external_attr = ((0o040000 | 0o755) << 16) | 0x10
+    return info
+
+
+def _copy_entry(src: zipfile.ZipFile, info: zipfile.ZipInfo, dst: zipfile.ZipFile) -> None:
+    """Copy one entry in chunks; empty entries and directories need no stream."""
+    new = _clone_info(info)
+    if info.is_dir() or info.file_size == 0:
+        dst.writestr(new, b"")
+        return
+    if info.flag_bits & 0x1:
+        raise VmosError(f"encrypted entry {info.filename!r} cannot be copied")
+    new.file_size = info.file_size  # lets zipfile pick zip64 for entries over 2 GiB
+    with src.open(info) as reader, dst.open(new, "w") as writer:
+        shutil.copyfileobj(reader, writer, CHUNK)
+
+
+def _missing_dirs(existing: set, dests) -> list:
+    """Parent directory entries for new files, only when the ROM stores explicit dir entries."""
+    if not any(n.endswith("/") for n in existing):
+        return []
+    out = []
+    for dest in sorted(dests):
+        parts = dest.split("/")[:-1]
+        for i in range(1, len(parts) + 1):
+            d = "/".join(parts[:i]) + "/"
+            if d not in existing and d not in out:
+                out.append(d)
+    return out
+
+
 def _rewrite(src: zipfile.ZipFile, dst: zipfile.ZipFile, overlay: dict) -> None:
     replaced = {f["dest"]: f for f in overlay["files"]}
+    existing = {i.filename for i in src.infolist()}
+    new_dirs = _missing_dirs(existing, [d for d in replaced if d not in existing])
     have_prop = False
     for info in src.infolist():
         if info.filename in replaced:
@@ -308,13 +375,16 @@ def _rewrite(src: zipfile.ZipFile, dst: zipfile.ZipFile, overlay: dict) -> None:
             ni.create_system = 3
             dst.writestr(ni, f["data"])
             continue
-        data = src.read(info)
         if info.filename == BUILD_PROP:
             have_prop = True
-            data = edit_build_prop(data.decode("utf-8"), overlay["set"], overlay["remove"]).encode("utf-8")
-        dst.writestr(_clone_info(info), data)
+            data = edit_build_prop(src.read(info).decode(**_ENC), overlay["set"], overlay["remove"]).encode(**_ENC)
+            dst.writestr(_clone_info(info), data)
+            continue
+        _copy_entry(src, info, dst)
     if not have_prop:
         raise VmosError(f"{BUILD_PROP} missing from ROM")
+    for d in new_dirs:
+        dst.writestr(_dir_info(d), b"")
     for dest in sorted(replaced):
         dst.writestr(_new_info(dest, replaced[dest]["mode"]), replaced[dest]["data"])
 
@@ -337,15 +407,19 @@ def apply_overlay(rom: str | Path, overlay_dir: str | Path, out: str | Path) -> 
     try:
         with zipfile.ZipFile(rom) as zf, zipfile.ZipFile(tmp, "w", allowZip64=True) as dst:
             if layout.nested:
-                info = zf.getinfo(layout.nested)
-                buf = io.BytesIO()
-                with _inner_zip(zf, layout.nested) as inner, zipfile.ZipFile(buf, "w", allowZip64=True) as ndst:
-                    _rewrite(inner, ndst, overlay)
-                for other in zf.infolist():  # keep directory entries etc. in original order
-                    if other.filename == layout.nested:
-                        dst.writestr(_clone_info(info), buf.getvalue())
-                    else:
-                        dst.writestr(_clone_info(other), zf.read(other))
+                with tempfile.TemporaryFile() as spool:
+                    with _inner_zip(zf, layout.nested) as inner, zipfile.ZipFile(spool, "w", allowZip64=True) as ndst:
+                        _rewrite(inner, ndst, overlay)
+                    size = spool.seek(0, 2)
+                    spool.seek(0)
+                    for other in zf.infolist():  # keep directory entries etc. in original order
+                        if other.filename == layout.nested:
+                            new = _clone_info(other)
+                            new.file_size = size
+                            with dst.open(new, "w") as writer:
+                                shutil.copyfileobj(spool, writer, CHUNK)
+                        else:
+                            _copy_entry(zf, other, dst)
             else:
                 _rewrite(zf, dst, overlay)
         tmp.replace(out)
