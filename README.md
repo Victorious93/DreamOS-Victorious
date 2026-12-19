@@ -40,6 +40,11 @@ A Victorious Framework project for a customized Android operating-system experie
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are marked **Planned**.
 
+See the [VMOS+ Android 15 reference pair and optional Magisk checks](docs/VMOS_PLUS.md).
+See [DreamOS Home](guest/README.md) for the Android 15 Standard APK and Rooted Magisk module.
+
+See the [VMOS+ dashboard test build](host/README.md) for guest exports, ROM checks and signing limitations.
+
 ## Requirements
 
 - Python 3.10+ for the host tooling, with no third-party Python dependencies.
