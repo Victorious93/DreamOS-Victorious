@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Compile-only check of the DreamOS Java sources (guest editions + host dashboard).
+# Runs javac and d8 against android.jar and links each guest manifest with aapt2.
+# It never signs, never embeds fleet APKs, never touches a VMOS+ APK and writes
+# nothing outside a temporary directory. Release/test packaging stays in
+# guest/build.sh and host/build.sh, which need local keys and pinned inputs.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+: "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK root}"
+sdk="$ANDROID_HOME/platforms/android-${ANDROID_PLATFORM:-35}/android.jar"
+bt="$ANDROID_HOME/build-tools/${BUILD_TOOLS:-36.0.0}"
+for tool in "$sdk" "$bt/aapt2" "$bt/d8"; do
+    [[ -e $tool ]] || { echo "Missing $tool" >&2; exit 2; }
+done
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+"$bt/aapt2" compile --dir guest/res -o "$work/res.zip"
+for edition in standard rooted; do
+    out="$work/$edition"
+    mkdir -p "$out/classes" "$out/dex"
+    # Same manifest transformation as guest/build.sh.
+    if [[ $edition = standard ]]; then
+        sed -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' \
+            -e '/com.topjohnwu.magisk/d' -e 's/label="DreamOS"/label="DreamOS Standard"/' \
+            guest/AndroidManifest.xml > "$out/AndroidManifest.xml"
+        if grep -q 'com.topjohnwu.magisk' "$out/AndroidManifest.xml"; then
+            echo "Standard manifest still references Magisk" >&2
+            exit 1
+        fi
+    else
+        sed 's/label="DreamOS"/label="DreamOS Rooted"/' guest/AndroidManifest.xml > "$out/AndroidManifest.xml"
+    fi
+    "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
+    javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
+        guest/Home.java guest/Fleet.java shared/Export.java "guest/$edition/Edition.java"
+    jar cf "$out/app.jar" -C "$out/classes" .
+    "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
+    [[ -s $out/dex/classes.dex ]]
+    echo "guest/$edition: manifest linked, Java compiled, DEX built"
+done
+
+host="$work/host"
+mkdir -p "$host/classes" "$host/dex"
+javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/Dashboard.java shared/Export.java
+jar cf "$host/ui.jar" -C "$host/classes" .
+"$bt/d8" --min-api 26 --lib "$sdk" --output "$host/dex" "$host/ui.jar"
+[[ -s $host/dex/classes.dex ]]
+echo "host: Java compiled, DEX built"

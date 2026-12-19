@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0 — VMOS+ Android 15 guest tooling (PR #4, merged 2026-12-19)
+### Added
+- `python3 -m dreamos vmos check-plus` (dreamos/vmos_plus.py): offline size + SHA-256 check of the VMOS+ global 1.2.3.3 APK, the Android 15 ARM64 build 20030 7z, and optional Google Services / Magisk plugin files. See docs/VMOS_PLUS.md.
+- guest/: DreamOS Home launcher in two editions, Standard (APK, no root code) and Rooted (guest-only Magisk module), with user-initiated export of pinned fleet APKs (guest/fleet.sha256). Built locally by guest/build.sh with a private test key.
+- host/: setup dashboard added as a new launcher activity to a locally re-signed VMOS+ test build (host/build.sh, host/package_host.py, host/verify.py).
+- Tests: tests/test_vmos_plus.py, tests/test_guest_module.py, tests/test_dashboard.py (68 tests total).
+### Not verified
+- No device test yet: VM boot, guest installs, Magisk per-app root, Play downloads, fleet APK interoperability and the dashboard on a real ARM64 host are all untested. See guest/README.md and host/README.md.
+
+### CI additions (help/ci-android-compile)
+- `scripts/compile-android.sh` and `.github/workflows/android-compile.yml`: compile-only check of guest (both editions) and host Java with javac + d8, and aapt2 manifest link for each guest edition. No signing, no fleet APKs, no VMOS+ binaries.
+- Lint workflow now also runs ruff on host/ and ShellCheck on guest/build.sh, host/build.sh and guest/module/customize.sh.
+
 ## [Unreleased] — 0.2.0-dev (2026-10-17)
 ### Added (VMOS Pro V1, branch feature/vmos-pro-v1)
 - `python3 -m dreamos vmos check|list|diff|apply` (dreamos/vmos.py): VMOS Pro ROM zip layout/naming check incl. one nested zip (nested 7z detected, not unpacked), SHA-256 inventory, ROM/dir diff, overlay apply + deterministic repack preserving entry order, compression, timestamps, Unix modes, setuid bits and symlinks.
