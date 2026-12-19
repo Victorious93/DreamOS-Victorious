@@ -21,8 +21,8 @@ class DashboardTests(unittest.TestCase):
 
     def test_fleet_pins(self):
         lines = (ROOT / 'guest/fleet.sha256').read_text().splitlines()
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
         self.assertEqual({line.split()[1] for line in lines},
-                         {'VictorSuite.apk', 'VictorFiles.apk', 'ShizukuV.apk'})
+                         {'VictorSuite.apk', 'VictorFiles.apk', 'VictorGPS.apk', 'ShizukuV.apk'})
         for line in lines:
             self.assertRegex(line, r'^[a-f0-9]{64}  [A-Za-z]+\.apk$')

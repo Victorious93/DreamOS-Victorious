@@ -3,6 +3,7 @@
     <queries>
         <package android:name="com.victorious.shizukuv"/>
         <package android:name="ai.victorious.filemanager.debug"/>
+        <package android:name="com.victorious.gps"/>
         <package android:name="com.termux"/>
         <package android:name="ai.droidcommand.app"/>
         <package android:name="com.victorious.mesh"/>

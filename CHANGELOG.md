@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+### Added
+- VictorGPS (com.victorious.gps, v0.1.0-debug pre-release APK, SHA-256 pinned in guest/fleet.sha256) as an included fleet app in both guest editions, for mock-location app testing. It needs no root and works only after it is chosen as the mock location app in the guest's Developer options. Untested inside a VMOS+ guest.
+
 ## 0.3.0 — VMOS+ Android 15 guest tooling (PR #4, merged 2026-12-19)
 ### Added
 - `python3 -m dreamos vmos check-plus` (dreamos/vmos_plus.py): offline size + SHA-256 check of the VMOS+ global 1.2.3.3 APK, the Android 15 ARM64 build 20030 7z, and optional Google Services / Magisk plugin files. See docs/VMOS_PLUS.md.
