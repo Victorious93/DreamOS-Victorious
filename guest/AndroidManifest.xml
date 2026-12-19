@@ -1,0 +1,33 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.victorious.dreamos.home" android:versionCode="3" android:versionName="0.3.0">
+    <uses-sdk android:minSdkVersion="35" android:targetSdkVersion="35"/>
+    <queries>
+        <package android:name="com.victorious.shizukuv"/>
+        <package android:name="ai.victorious.filemanager.debug"/>
+        <package android:name="com.termux"/>
+        <package android:name="ai.droidcommand.app"/>
+        <package android:name="com.victorious.mesh"/>
+        <package android:name="com.android.vending"/>
+        <package android:name="com.google.android.gms"/>
+        <package android:name="com.google.android.gsf"/>
+        <package android:name="com.aurora.store"/>
+        <package android:name="org.fdroid.fdroid"/>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+        <package android:name="com.topjohnwu.magisk"/>
+    </queries>
+    <application android:label="DreamOS" android:icon="@drawable/mark" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity android:name="dev.victorious.dreamos.home.Home" android:exported="true" android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.HOME"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
