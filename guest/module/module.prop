@@ -1,0 +1,6 @@
+id=dreamos_victorious_guest
+name=DreamOS Victorious • Android 15 guest
+version=0.1.0
+versionCode=1
+author=Victorious
+description=Optional home screen, app search and manual root check for VMOS+ Android 15 ARM64. No host changes.

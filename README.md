@@ -41,6 +41,7 @@ A Victorious Framework project for a customized Android operating-system experie
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are marked **Planned**.
 
 See the [VMOS+ Android 15 reference pair and optional Magisk checks](docs/VMOS_PLUS.md).
+See [DreamOS Home](guest/README.md) for the removable Android 15 guest module.
 
 ## Requirements
 
