@@ -14,7 +14,7 @@ Standard and Rooted use two independent VMOS+ Android 15 ARM64 virtual machines 
 
 ## Fleet packages
 
-Use Victorious fleet to save an included APK, then open that file inside the VM. Installs and privileged access are optional. Both editions include ShizukuV and VictorFiles test builds. Rooted adds VictorSuite ARM64. VictorSuite uses com.termux and may conflict with an existing Termux install. DroidCommand AI and Victorious Mesh open GitHub releases if absent. A matching installed package ID is a navigation hint, not signer verification. ShizukuV requires compatible clients and separate authorization. No boot service is enabled.
+Use Victorious fleet to save an included APK, then open that file inside the VM. Installs and privileged access are optional. Both editions include ShizukuV, VictorFiles and VictorGPS test builds. VictorGPS works only after you choose it in Developer options → Select mock location app; the mock location then applies to every app in that guest. Rooted adds VictorSuite ARM64. VictorSuite uses com.termux and may conflict with an existing Termux install. DroidCommand AI and Victorious Mesh open GitHub releases if absent. A matching installed package ID is a navigation hint, not signer verification. ShizukuV requires compatible clients and separate authorization. No boot service is enabled.
 
 ## Rollback
 
@@ -26,6 +26,7 @@ Set FLEET_APKS to the absolute path of an input folder. Supply these exact APKs 
 
 * ShizukuV.apk from [ShizukuV](https://github.com/Victorious93/ShizukuV) master commit 755abe45, GitHub Actions debug artifact 16640329423. The release artifact was unsigned. CI artifacts can expire.
 * VictorFiles.apk from [VictorFiles v0.1.2](https://github.com/Victorious93/VictorFiles/releases/tag/v0.1.2), app-debug.apk (manifest version 0.1.1-debug).
+* VictorGPS.apk from [VictorGPS v0.1.0-debug](https://github.com/Victorious93/victorgps/releases/tag/v0.1.0-debug), app-debug.apk (com.victorious.gps 0.1.0, debug-signed pre-release). Newer main builds exist only as expiring CI artifacts.
 * VictorSuite.apk from [VictorSuite v0.118.3.65](https://github.com/Victorious93/VictorSuite/releases/tag/v0.118.3.65), arm64-v8a release.
 
 Use a Linux host with JDK 17 or 21, Python 3.10+, Android SDK platform 35 and build tools 36.0.0. Set ANDROID_HOME. Keep the test key outside the repository. Reuse it for subsequent builds.
