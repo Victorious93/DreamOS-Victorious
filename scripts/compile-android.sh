@@ -33,7 +33,7 @@ for edition in standard rooted; do
     fi
     "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
     javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
-        guest/Home.java guest/Fleet.java shared/Export.java "guest/$edition/Edition.java"
+        guest/Home.java guest/Fleet.java shared/Export.java shared/ControlCenter.java "guest/$edition/Edition.java"
     jar cf "$out/app.jar" -C "$out/classes" .
     "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
     [[ -s $out/dex/classes.dex ]]
@@ -42,8 +42,11 @@ done
 
 host="$work/host"
 mkdir -p "$host/classes" "$host/dex"
-javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/Dashboard.java shared/Export.java
+javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/Dashboard.java host/RomCheck.java shared/Export.java shared/ControlCenter.java
 jar cf "$host/ui.jar" -C "$host/classes" .
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$host/dex" "$host/ui.jar"
 [[ -s $host/dex/classes.dex ]]
 echo "host: Java compiled, DEX built"
+
+javac --release 11 -cp "$host/classes" -d "$host/classes" tests/RomCheckTest.java
+java -cp "$host/classes" dev.victorious.dreamos.host.RomCheckTest

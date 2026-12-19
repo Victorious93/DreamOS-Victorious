@@ -4,12 +4,12 @@ cd "$(dirname "$0")"
 : "${ANDROID_HOME:?}" "${VMOS_BASE:?}" "${HOST_KEYSTORE:?}" "${HOST_PASSWORD:?}"
 bt="$ANDROID_HOME/build-tools/${BUILD_TOOLS:-36.0.0}"
 sdk="$ANDROID_HOME/platforms/android-35/android.jar"
-out="../build/DreamOS-VMOS-0.3.0-test.apk"
+out="../build/DreamOS-VMOS-0.4.0-test.apk"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes" "$tmp/dex"
 "$bt/apksigner" verify "$VMOS_BASE"
-javac --release 11 -encoding UTF-8 -cp "$sdk" -d "$tmp/classes" Dashboard.java ../shared/Export.java
+javac --release 11 -encoding UTF-8 -cp "$sdk" -d "$tmp/classes" Dashboard.java RomCheck.java ../shared/Export.java ../shared/ControlCenter.java
 jar cf "$tmp/ui.jar" -C "$tmp/classes" .
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$tmp/dex" "$tmp/ui.jar"
 python3 package_host.py "$tmp/base.apk" "$tmp/dex/classes.dex"

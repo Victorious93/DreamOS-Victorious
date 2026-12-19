@@ -1,4 +1,4 @@
-# DreamOS Home 0.3.0
+# DreamOS Home 0.4.0
 
 Standard and Rooted use two independent VMOS+ Android 15 ARM64 virtual machines with the [same reference image](../docs/VMOS_PLUS.md). The guest packages below customize a running VM. They are not ROM images or recovery installers.
 
@@ -6,8 +6,8 @@ Standard and Rooted use two independent VMOS+ Android 15 ARM64 virtual machines 
 
 1. Create two fresh guests from build 20030 using New VM → Local. Keep the .7z intact. Name them DreamOS Standard and DreamOS Rooted. Do not clone an already rooted guest to create Standard.
 2. Start each guest once and shut it down. In VM settings → Plugins enable Google Services in both. Keep Magisk off for Standard. Enable Magisk only in Rooted. Wait for downloads, save and restart.
-3. Install DreamOS-Standard-0.3.0.apk as an ordinary app inside Standard. It contains no root commands. It does not remove root from an existing guest.
-4. Inside Rooted, open Magisk → Modules → Install from storage, select DreamOS-Rooted-0.3.0-Magisk.zip and restart. The module requires Magisk 30.7 or higher and VMOS+ guest markers. Never install on a physical device.
+3. Install DreamOS-Standard-0.4.0.apk as an ordinary app inside Standard. It contains no root commands. It does not remove root from an existing guest.
+4. Inside Rooted, open Magisk → Modules → Install from storage, select DreamOS-Rooted-0.4.0-Magisk.zip and restart. The module requires Magisk 30.7 or higher and VMOS+ guest markers. Never install on a physical device.
 5. In each VM open DreamOS, sign in through Google Play and try installing and opening a free app. The launcher checks package availability only. A positive result does not establish certification or successful downloads. Get Aurora and Get F-Droid open their F-Droid pages in the guest browser until installed.
 6. In Rooted only, tap Check root and optionally grant temporary access to run id -u. Long press an app and choose Open Magisk. On the Superuser tab disable the matching app and restart it. Deny a new request if it has no entry. Magisk controls access. Denial does not conceal root or instantly close existing shells.
 7. After testing, use Home app to choose a default. VMOS may enforce its own home. Back up each working VM separately before adding personal accounts or data.
@@ -48,3 +48,7 @@ Outputs are in build/. Keep signing keys private. A differently signed test buil
 ## Validation scope
 
 Host tests simulate module installer checks. Android 15 APK signatures, the absence of root logic in Standard and the reference plugin files were checked offline. End-to-end VM boots, Magisk enforcement and Play downloads still require device verification.
+
+## Control Center
+
+Open Control Center for the launcher process CPU and proportional memory (PSS), Android-reported RAM and available storage. The guest may report virtual resource values. The report excludes package lists and device identifiers. Copy report places the current sample on the clipboard.
