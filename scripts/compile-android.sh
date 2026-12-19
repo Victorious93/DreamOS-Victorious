@@ -21,7 +21,7 @@ for edition in standard rooted; do
     mkdir -p "$out/classes" "$out/dex"
     # Same manifest transformation as guest/build.sh.
     if [[ $edition = standard ]]; then
-        sed -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' \
+        sed -e '/com.victorious.victorroot/d' -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' \
             -e '/com.topjohnwu.magisk/d' -e 's/label="DreamOS"/label="DreamOS Standard"/' \
             guest/AndroidManifest.xml > "$out/AndroidManifest.xml"
         if grep -q 'com.topjohnwu.magisk' "$out/AndroidManifest.xml"; then
@@ -33,7 +33,7 @@ for edition in standard rooted; do
     fi
     "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
     javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
-        guest/Home.java guest/Fleet.java shared/Export.java shared/ControlCenter.java "guest/$edition/Edition.java"
+        guest/Home.java guest/Fleet.java guest/FleetPolicy.java shared/Export.java shared/ControlCenter.java "guest/$edition/Edition.java"
     jar cf "$out/app.jar" -C "$out/classes" .
     "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
     [[ -s $out/dex/classes.dex ]]
@@ -50,3 +50,6 @@ echo "host: Java compiled, DEX built"
 
 javac --release 11 -cp "$host/classes" -d "$host/classes" tests/RomCheckTest.java
 java -cp "$host/classes" dev.victorious.dreamos.host.RomCheckTest
+
+javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/FleetPolicyTest.java
+java -cp "$work/standard/classes" dev.victorious.dreamos.home.FleetPolicyTest

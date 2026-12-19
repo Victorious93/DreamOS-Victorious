@@ -39,7 +39,7 @@ public final class ControlCenter {
                 service.getMemoryInfo(ram);
                 StatFs disk=new StatFs(a.getFilesDir().getPath());
                 report.setText(String.format(Locale.US,
-                    "DreamOS 0.4.0 · %s\nAndroid %s · API %d\n%s\n\nAPP PROCESS\nCPU  %s\nPSS  %.1f MiB\n\nSYSTEM MEMORY\n%.2f / %.2f GiB available\n%s\n\nDATA STORAGE\n%.2f / %.2f GiB free\n\nUpdated every 2 seconds. CPU excludes other processes. RAM and storage are reported by Android.",
+                    "DreamOS 0.5.0 · %s\nAndroid %s · API %d\n%s\n\nAPP PROCESS\nCPU  %s\nPSS  %.1f MiB\n\nSYSTEM MEMORY\n%.2f / %.2f GiB available\n%s\n\nDATA STORAGE\n%.2f / %.2f GiB free\n\nUpdated every 2 seconds. CPU excludes other processes. RAM and storage are reported by Android.",
                     edition,Build.VERSION.RELEASE,Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],
                     load,Debug.getPss()/1024.0,ram.availMem/1073741824.0,ram.totalMem/1073741824.0,
                     ram.lowMemory?"Low memory · close unused apps":"No low-memory warning",

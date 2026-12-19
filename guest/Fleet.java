@@ -4,9 +4,15 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.*;
 import android.net.Uri;
-import android.widget.*;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.security.MessageDigest;
+import java.util.*;
+import static dev.victorious.dreamos.home.FleetPolicy.State;
 import java.io.IOException;
-import java.util.Arrays;
 import dev.victorious.tools.Export;
 
 final class Fleet {
@@ -15,44 +21,130 @@ final class Fleet {
         {"VictorFiles","ai.victorious.filemanager.debug","VictorFiles","Files, archives and APK tools. Grant access only to the folders you need."},
         {"VictorGPS","com.victorious.gps","victorgps","Mock location for app testing. After installing, choose it in Developer options → Select mock location app. Every app in this guest sees the mock location while it runs, and apps can detect it."},
         {"VictorSuite","com.termux","VictorSuite","Terminal and Linux tools. Shares its package ID with Termux. Keep an existing Termux installation if you need its data."},
+        {"VictorRoot","com.victorious.victorroot","VictorRoot","Optional diagnostics for root manager apps. Superuser decisions remain in the installed provider."},
         {"DroidCommand AI","ai.droidcommand.app","droidcommand-AI","Optional device assistant. Set up permissions inside this guest."},
         {"Victorious Mesh","com.victorious.mesh","victorious-mesh","Optional guest network client."}
     };
     private final Home h;
     private final Export exporter;
     Fleet(Home h,Export exporter){this.h=h;this.exporter=exporter;}
-    private String installed(String id){
-        try{
-            PackageInfo info=h.getPackageManager().getPackageInfo(id,PackageManager.MATCH_DISABLED_COMPONENTS);
-            return (info.applicationInfo.enabled?"Installed · ":"Disabled · ")+info.versionName;
-        }catch(PackageManager.NameNotFoundException e){return null;}
+    private final Map<String,String[]> records=new HashMap<>();
+    private boolean ready;
+    private void load(){
+        records.clear();
+        ready=false;
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                h.getAssets().open("dreamos/catalog.txt"),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;
+            while((line=reader.readLine())!=null){
+                String[] f=line.split("\\|",-1);
+                if(f.length!=5||Long.parseLong(f[2])<=0||!f[4].matches("[0-9a-f]{64}"))return;
+                if(records.put(f[1],f)!=null)return;
+            }
+            for(String[] app:APPS){
+                if(bundled(app)){
+                    String[] record=records.get(app[1]);
+                    if(record==null||!record[0].equals(app[0]))return;
+                }
+            }
+            ready=true;
+        }catch(IOException|NumberFormatException ignored){}
     }
-    private boolean packed(String name){
-        try{return Arrays.asList(h.getAssets().list("dreamos")).contains(name+".apk");}
-        catch(IOException e){return false;}
+    private boolean bundled(String[] app){
+        return app[0].equals("ShizukuV")||app[0].equals("VictorFiles")||app[0].equals("VictorGPS")
+            ||("ROOTED".equals(Edition.NAME)&&(app[0].equals("VictorSuite")||app[0].equals("VictorRoot")));
+    }
+    private static String signer(SigningInfo signing){
+        if(signing==null||signing.hasMultipleSigners())return null;
+        Signature[] certs=signing.getApkContentsSigners();
+        if(certs==null||certs.length!=1)return null;
+        try{
+            byte[] hash=MessageDigest.getInstance("SHA-256").digest(certs[0].toByteArray());
+            StringBuilder text=new StringBuilder();
+            for(byte b:hash)text.append(String.format(Locale.ROOT,"%02x",b&255));
+            return text.toString();
+        }catch(java.security.NoSuchAlgorithmException e){return null;}
+    }
+    private final class Status {
+        State state=State.UNKNOWN;
+        String local="Not detected",included="",certificate="";
+        boolean installed,disabled;
+        Status(String[] app){
+            if(!ready)return;
+            String[] file=records.get(app[1]);
+            if(file!=null)included=file[3]+" ("+file[2]+")";
+            String digest=null;
+            long code=0;
+            try{
+                PackageInfo info=h.getPackageManager().getPackageInfo(app[1],
+                    PackageManager.GET_SIGNING_CERTIFICATES|PackageManager.MATCH_DISABLED_COMPONENTS);
+                installed=true;
+                code=info.getLongVersionCode();
+                disabled=info.applicationInfo==null||!info.applicationInfo.enabled||
+                    (info.applicationInfo.flags&ApplicationInfo.FLAG_SUSPENDED)!=0;
+                digest=signer(info.signingInfo);
+                local=info.versionName+" ("+code+")"+(disabled?" · Disabled or suspended":"");
+            }catch(PackageManager.NameNotFoundException e){
+                installed=false;
+            }catch(SecurityException e){local="Android blocked this check";return;}
+            state=FleetPolicy.compare(file==null?null:file[4],file==null?0:Long.parseLong(file[2]),
+                                      installed,digest,code);
+            if(file!=null&&installed)certificate=digest==null?"Unknown":file[4].equals(digest)?"Matches included APK":"Different";
+        }
     }
     void show(){
-        String[] labels=new String[APPS.length];
-        for(int i=0;i<labels.length;i++){
-            String[] app=APPS[i];String state=installed(app[1]);
-            labels[i]=app[0]+"\n"+(state!=null?state:packed(app[0])?"Included · tap to save":"Optional · GitHub releases");
+        load();
+        ScrollView scroll=new ScrollView(h);
+        LinearLayout list=new LinearLayout(h);
+        list.setOrientation(LinearLayout.VERTICAL);
+        int pad=Math.round(16*h.getResources().getDisplayMetrics().density);
+        list.setPadding(pad,pad,pad,pad);
+        scroll.addView(list);
+        AlertDialog dialog=new AlertDialog.Builder(h).setTitle("Fleet Manager").setView(scroll)
+            .setNegativeButton("Close",null).create();
+        h.label(list,ready?"Compared with this offline bundle":"Bundle metadata unavailable. APK exports disabled.",14,Home.DIM);
+        for(String[] app:APPS){
+            if("VictorRoot".equals(app[0])&&!"ROOTED".equals(Edition.NAME))continue;
+            Status s=new Status(app);
+            LinearLayout item=h.panel(list);
+            h.label(item,app[0],17,Home.WHITE);
+            int color=s.state==State.DIFFERENT||s.state==State.UNKNOWN?0xffffbc88:Home.MINT;
+            h.label(item,s.state.label+(s.disabled?" · Disabled":""),
+                    14,color);
+            if(s.installed)h.label(item,s.local,13,Home.DIM);
+            item.setOnClickListener(v->{dialog.dismiss();select(app);});
+            item.setFocusable(true);
         }
-        new AlertDialog.Builder(h).setTitle("Victorious fleet").setItems(labels,(d,i)->select(APPS[i]))
-            .setNegativeButton("Close",null).show();
+        dialog.show();
     }
     private void select(String[] app){
         String id=app[1];
-        AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(app[0]).setNegativeButton("Cancel",null);
-        String msg=app[3]+"\n\n"+id;
-        if(installed(id)!=null){
+        Status s=new Status(app);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(app[0]).setNegativeButton("Back",(d,w)->show());
+        String msg=s.state.label+"\n"+id+"\n\nDevice · "+s.local;
+        if(!s.included.isEmpty())msg+="\nIncluded · "+s.included;
+        if(!s.certificate.isEmpty())msg+="\nSigning certificate · "+s.certificate;
+        msg+="\n\n"+app[3];
+        if(s.installed)dialog.setNeutralButton("App info",(d,w)->h.details(id));
+        if(s.state==State.DIFFERENT){
+            msg+="\n\nKeep your existing app and data. This package ID is signed with a different key. Update through its original source.";
+        }else if(s.state==State.UNKNOWN){
+            msg+="\n\nDreamOS could not verify this package. No update is offered.";
+        }else if(s.state.export){
+            msg+="\n\n"+(id.equals("com.termux")?"ARM64 release":"Debug build for testing")+
+                    ". Save to Downloads and open the file inside this VM to review installation.";
+            dialog.setPositiveButton(s.state==State.UPDATE?"Save update":"Save APK",(d,w)->{
+                if(new Status(app).state.export)exporter.save(app[0]+".apk");
+                else show();
+            });
+        }else if(s.state==State.LINK||s.state==State.EXTERNAL){
+            msg+="\n\nNo bundled certificate for this edition. Verify the source on GitHub.";
+            dialog.setPositiveButton("Releases",(d,w)->h.open(new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://github.com/Victorious93/"+app[2]+"/releases"))));
+        }else if(!s.disabled){
             Intent launch=h.getPackageManager().getLaunchIntentForPackage(id);
-            if(launch!=null)dialog.setPositiveButton("Open", (d,w)->h.open(launch));
-            dialog.setNeutralButton("App info",(d,w)->h.details(id));
-        }else if(packed(app[0])){
-            msg+="\n\n"+(id.equals("com.termux")?"ARM64 release":"Debug build for testing")+". Save to Downloads, then open the APK inside this VM to install.";
-            dialog.setPositiveButton("Save APK",(d,w)->exporter.save(app[0]+".apk"));
-        }else dialog.setPositiveButton("Releases",(d,w)->h.open(new Intent(Intent.ACTION_VIEW,
-            Uri.parse("https://github.com/Victorious93/"+app[2]+"/releases"))));
+            if(launch!=null)dialog.setPositiveButton("Open",(d,w)->h.open(launch));
+        }
         dialog.setMessage(msg).show();
     }
 }
