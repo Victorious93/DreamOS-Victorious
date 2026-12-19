@@ -12,6 +12,7 @@ from .bundle import BundleError, build_bundle, verify_bundle
 from .checksum import ChecksumError, verify_sums, write_sums
 from .envcheck import assess, collect
 from .vmos import VmosError, apply_overlay, check_rom, diff_roms, list_rom
+from .vmos_plus import check_pair
 from .profile import ProfileError, load_profile
 
 
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("files", nargs="*", help="artifacts to hash (create only)")
     v = sub.add_parser("vmos", help="VMOS Pro ROM zip tools (host-only; never imports or flashes)")
     vs = v.add_subparsers(dest="vmos_cmd", required=True)
+    p = vs.add_parser("check-plus", help="match VMOS+ Android 15 reference files offline")
+    p.add_argument("apk")
+    p.add_argument("rom")
+    p.add_argument("--magisk", help="optional VMOS+ plugin ZIP to compare offline")
     p = vs.add_parser("check", help="check VMOS Pro ROM zip layout/naming")
     p.add_argument("rom")
     p = vs.add_parser("list", help="list ROM files with SHA-256 (JSON)")
@@ -67,6 +72,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.strict and not report["assessment"]["aosp_build_ready"]:
                 return 1
         elif args.command == "vmos":
+            if args.vmos_cmd == "check-plus":
+                report = check_pair(args.apk, args.rom, args.magisk)
+                print(json.dumps(report, indent=2))
+                return 0 if report["reference_match"] else 1
             if args.vmos_cmd == "check":
                 report = check_rom(args.rom).as_dict()
                 print(json.dumps(report, indent=2))

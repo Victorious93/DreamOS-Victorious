@@ -40,6 +40,8 @@ A Victorious Framework project for a customized Android operating-system experie
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are marked **Planned**.
 
+See the [VMOS+ Android 15 reference pair and optional Magisk checks](docs/VMOS_PLUS.md).
+
 ## Requirements
 
 - Python 3.10+ for the host tooling, with no third-party Python dependencies.
