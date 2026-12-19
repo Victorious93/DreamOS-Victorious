@@ -1,19 +1,20 @@
-# DreamOS Home 0.1.0
+# DreamOS Home 0.2.0
 
-A removable guest home screen for VMOS+ Android 15 ARM64 build 20030. This module leaves the VMOS+ installer, base image and current launcher in place. It contains one signed, non-privileged Android app and an edition marker. It has no network permissions, boot service or automatic root command.
+Standard and Rooted use two independent VMOS+ Android 15 ARM64 virtual machines with the [same reference image](../docs/VMOS_PLUS.md). The guest packages below customize a running VM. They are not ROM images or recovery installers.
 
-## Install inside a test guest
+## Set up two guests
 
-1. Follow the [reference pair instructions](../docs/VMOS_PLUS.md) to start Android 15, enable the VMOS+ Magisk plugin and restart. Back up an existing guest before proceeding.
-2. Transfer the intact DreamOS-Guest-0.1.0-Magisk.zip into the guest Downloads folder. Use Magisk inside the virtual machine. Never flash this package in recovery or install it on a physical device.
-3. Choose Modules → Install from storage and select the ZIP. Restart the guest. If Magisk rejects the guest checks, keep the existing launcher and record the message.
-4. Open DreamOS from the existing launcher. Test search and opening an application. Long press a result for App info.
-5. Optionally tap Check root. The app requests only the fixed command `su -c "/system/bin/id -u"`. Approve temporarily. A successful check displays UID 0. Revoke the grant in Magisk when done.
-6. Home app opens Android's default launcher selector. Keep the original home until the guest has passed a restart. VMOS may enforce its own home component.
+1. Create two fresh guests from build 20030 using New VM → Local. Keep the .7z intact. Name them DreamOS Standard and DreamOS Rooted. Do not clone an already rooted guest to create Standard.
+2. Start each guest once and shut it down. In VM settings → Plugins enable Google Services in both. Keep Magisk off for Standard. Enable Magisk only in Rooted. Wait for downloads, save and restart.
+3. Install DreamOS-Standard-0.2.0.apk as an ordinary app inside Standard. It contains no root commands. It does not remove root from an existing guest.
+4. Inside Rooted, open Magisk → Modules → Install from storage, select DreamOS-Rooted-0.2.0-Magisk.zip and restart. The module requires Magisk 30.7 or higher and VMOS+ guest markers. Never install on a physical device.
+5. In each VM open DreamOS, sign in through Google Play and try installing and opening a free app. The launcher checks package availability only. A positive result does not establish certification or successful downloads. Get Aurora and Get F-Droid open their F-Droid pages in the guest browser until installed.
+6. In Rooted only, tap Check root and optionally grant temporary access to run id -u. Long press an app and choose Open Magisk. On the Superuser tab disable the matching app and restart it. Deny a new request if it has no entry. Magisk controls access. Denial does not conceal root or instantly close existing shells.
+7. After testing, use Home app to choose a default. VMOS may enforce its own home. Back up each working VM separately before adding personal accounts or data.
 
 ## Rollback
 
-Switch Home app back to the original launcher, remove DreamOS in Magisk → Modules and restart the guest. For a boot failure, use the VMOS+ plugin controls to disable Magisk while powered off. Restore a backup if needed.
+In Standard, select the original home app and uninstall DreamOS Standard. In Rooted, select the original home app and remove the DreamOS module in Magisk, then restart the guest. For a boot failure disable Magisk from VMOS+ while the guest is off. Restore a backup if needed.
 
 ## Local test build
 
@@ -31,8 +32,8 @@ unset DREAMOS_PASSWORD
 bash scripts/test.sh
 ```
 
-The output is build/DreamOS-Guest-0.1.0-Magisk.zip. A differently signed build may require removal of the previous test module and a guest restart first.
+Outputs are in build/. Keep signing keys private. A differently signed test build may require uninstalling the previous edition first.
 
 ## Validation scope
 
-Host tests simulate the installer variables and marker files. Separate launcher testing on a non-root Android 17 emulator exercises the UI and denied-root response. Actual module mounting, VMOS+ startup, default home persistence and successful root access need a guest test.
+Host tests simulate module installer checks. Android 15 APK signatures, the absence of root logic in Standard and the reference plugin files were checked offline. End-to-end VM boots, Magisk enforcement and Play downloads still require device verification.
