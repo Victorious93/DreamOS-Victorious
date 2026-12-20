@@ -1,0 +1,75 @@
+name: Guest artifacts
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Collect pinned fleet inputs
+        run: bash scripts/fetch-guest-fleet.sh "$RUNNER_TEMP/fleet-apks"
+      - name: Create ephemeral CI test signing key
+        run: |
+          # Test-only key made fresh for this run and deleted afterwards.
+          # It is never stored in the repository. Each CI run signs with a
+          # different key, so a newer CI build may need the older one uninstalled.
+          ks="$RUNNER_TEMP/dreamos-ci-test.p12"
+          pw=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
+          echo "::add-mask::$pw"
+          echo "DREAMOS_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "DREAMOS_KEYSTORE=$ks" >> "$GITHUB_ENV"
+          # GITHUB_ENV only applies to later steps, so export the password here too.
+          export DREAMOS_PASSWORD="$pw"
+          keytool -genkeypair -keystore "$ks" -storetype PKCS12 -storepass:env DREAMOS_PASSWORD \
+            -alias dreamos -dname "CN=DreamOS CI Test Build" -keyalg RSA -keysize 3072 -validity 30
+      - name: Build DreamOS Home 0.5.0 guest packages
+        env:
+          FLEET_APKS: ${{ runner.temp }}/fleet-apks
+        run: bash guest/build.sh
+      - name: Verify outputs and write checksums
+        run: |
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          cd build
+          test -s DreamOS-Standard-0.5.0.apk
+          test -s DreamOS-Rooted-0.5.0-Magisk.zip
+          "$bt/apksigner" verify --verbose --print-certs DreamOS-Standard-0.5.0.apk
+          "$bt/aapt2" dump badging DreamOS-Standard-0.5.0.apk | head -n 1
+          unzip -l DreamOS-Rooted-0.5.0-Magisk.zip
+          unzip -p DreamOS-Rooted-0.5.0-Magisk.zip system/app/DreamOSHome/DreamOSHome.apk > "$RUNNER_TEMP/rooted.apk"
+          "$bt/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/rooted.apk"
+          "$bt/aapt2" dump badging "$RUNNER_TEMP/rooted.apk" | head -n 1
+          sha256sum DreamOS-Standard-0.5.0.apk DreamOS-Rooted-0.5.0-Magisk.zip > SHA256SUMS.txt
+          ls -l DreamOS-Standard-0.5.0.apk DreamOS-Rooted-0.5.0-Magisk.zip
+          cat SHA256SUMS.txt
+          {
+            echo "DreamOS Home 0.5.0 guest packages, built by GitHub Actions."
+            echo "Commit: $GITHUB_SHA"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Signed with an ephemeral CI test key (CN=DreamOS CI Test Build) created for this run only."
+            echo "CI-built only. Not tested on a physical phone or inside a VMOS+ guest."
+            echo "Guest packages only: no VMOS+ APK or ROM is included."
+            echo "Check files with: sha256sum -c SHA256SUMS.txt"
+          } > BUILD-INFO.txt
+          cat BUILD-INFO.txt
+      - name: Remove ephemeral CI test signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/dreamos-ci-test.p12"
+      - name: Upload guest artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dreamos-home-0.5.0-guest
+          path: |
+            build/DreamOS-Standard-0.5.0.apk
+            build/DreamOS-Rooted-0.5.0-Magisk.zip
+            build/SHA256SUMS.txt
+            build/BUILD-INFO.txt
+          if-no-files-found: error
+          retention-days: 30
