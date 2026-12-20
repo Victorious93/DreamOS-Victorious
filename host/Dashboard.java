@@ -14,8 +14,8 @@ import java.util.Locale;
 import dev.victorious.tools.Export;
 
 public final class Dashboard extends Activity {
-    static final int BG=0xff08131d, CARD=0xff122230, INK=0xffeff7ff, SUB=0xffb1c6d7,
-        MINT=0xff65edc9, LILAC=0xffc6b2ff;
+    static final int BG=dev.victorious.tools.Theme.BG, CARD=dev.victorious.tools.Theme.CARD, INK=dev.victorious.tools.Theme.TEXT,
+        SUB=dev.victorious.tools.Theme.DIM, MINT=dev.victorious.tools.Theme.CYAN, LILAC=dev.victorious.tools.Theme.MAGENTA;
     static final String ROM="https://github.com/vmos-dev/vmos-plus-roms/releases/download/vmos-vmos-plus-file-47-1707e3e9bcf9/vmos-api35-arm64-user-20030.7z";
     final Export exporter=new Export(this);
     TextView info,check;
@@ -73,24 +73,28 @@ public final class Dashboard extends Activity {
         title(l,"DreamOS "+name,23,INK,8);
         line(l,root?"Google Play, Superuser controls and VictorSuite.":"Google Play, VictorFiles, VictorGPS and ShizukuV with optional ADB access.",15,SUB,7);
         LinearLayout actions=group(l,false,15);
-        button(actions,"Setup",0xff253b50,v->new AlertDialog.Builder(this).setTitle("Set up "+name)
+        button(actions,"Setup",0xff253b50,v->dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this).setTitle("Set up "+name)
             .setMessage("1. Open VMOS+ → New VM → Local. Pick the original Android 15 .7z. Create a separate VM for each edition.\n\n2. Boot once, shut down and open VM settings → Plugins. Enable Google Services. "+
                 (root?"Enable Magisk, save and restart.":"Leave Magisk off, save and restart.")+
                 "\n\n3. Return here and save the "+(root?"ZIP":"APK")+". Transfer it to this guest using VMOS+ file transfer. "+
                 (root?"In the guest open Magisk → Modules → Install from storage. Choose the ZIP and restart.":"Open the APK in the guest and install it.")+
                 "\n\n4. Open DreamOS → Fleet Manager. Save and install only the tools you want. ShizukuV, VictorFiles, VictorGPS and VictorRoot (Rooted only) are test builds.")
-            .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null).show());
+            .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null)));
         button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.5.0-Magisk.zip":"DreamOS-Standard-0.5.0.apk"));
     }
     @Override public void onCreate(Bundle saved){
         setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(saved);
         if(saved!=null)exporter.restore(saved.getString("export"));
-        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         scroll.setOnApplyWindowInsetsListener((v,in)->{
             if(Build.VERSION.SDK_INT>=30){
                 Insets b=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
                 v.setPadding(b.left,b.top,b.right,b.bottom);
+            }else{
+                // Android 8-10 hosts: keep content clear of the status and navigation bars.
+                v.setPadding(in.getSystemWindowInsetLeft(),in.getSystemWindowInsetTop(),
+                        in.getSystemWindowInsetRight(),in.getSystemWindowInsetBottom());
             }
             return in;
         });
@@ -117,14 +121,14 @@ public final class Dashboard extends Activity {
         choose=button(actions,"Check file",0xff253b50,v->{
             if(running){cancelling=true;choose.setEnabled(false);return;}
             try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),812);}
-            catch(ActivityNotFoundException e){check.setText("No Android document picker found.");}
+            catch(RuntimeException e){check.setText("No Android document picker found.");}
         });
         saveRom=button(rom,"Save recovered .7z",MINT,v->{
             try{
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
                     .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),813);
-            }catch(ActivityNotFoundException e){check.setText("No document picker available.");}
+            }catch(RuntimeException e){check.setText("No document picker available.");}
         });
         saveRom.setVisibility(View.GONE);
         File[] old=getCacheDir().listFiles((dir,name)->name.startsWith("dream-recover-"));

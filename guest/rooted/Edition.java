@@ -16,9 +16,9 @@ final class Edition {
     private void superuser(Home h){
         Intent i=h.getPackageManager().getLaunchIntentForPackage("com.topjohnwu.magisk");
         if(i==null){
-            new AlertDialog.Builder(h).setTitle("Magisk unavailable")
+            dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle("Magisk unavailable")
                 .setMessage("In VMOS+ shut down this guest, open VM settings → Plugins and install Magisk. Save and restart.")
-                .setPositiveButton("OK",null).show();
+                .setPositiveButton("OK",null));
             return;
         }
         h.open(i.putExtra("section","superuser"));
@@ -34,11 +34,11 @@ final class Edition {
         h.label(panel,"Hold an app below to manage its access.",13,Home.DIM);
     }
     void appMenu(Home h,String title,String id){
-        new AlertDialog.Builder(h).setTitle(title)
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle(title)
             .setMessage(id+"\n\nIn Magisk → Superuser, turn off this app’s switch. If it is absent, deny its next request. Restart the app to close existing sessions. This does not hide root.")
             .setPositiveButton("Open Magisk",(d,w)->superuser(h))
             .setNeutralButton("App info",(d,w)->h.details(id))
-            .setNegativeButton("Cancel",null).show();
+            .setNegativeButton("Cancel",null));
     }
     private void verifyRoot(Home h){
         check.setEnabled(false);status.setText("Waiting for Magisk approval…");
@@ -70,14 +70,14 @@ final class Edition {
             slots.add(i);names.add(Defaults.LABELS[i]);
         }
         if(slots.isEmpty()){
-            new AlertDialog.Builder(h).setTitle("Default apps")
+            dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle("Default apps")
                 .setMessage("Every default that an installed Victorious app can take is already set. Install more from Fleet Manager, or check Default apps.")
-                .setPositiveButton("Default apps",(x,w)->d.show()).setNegativeButton("Close",null).show();
+                .setPositiveButton("Default apps",(x,w)->d.show()).setNegativeButton("Close",null));
             return;
         }
         boolean[] ticked=new boolean[slots.size()];
         for(int i=0;i<ticked.length;i++)ticked[i]=slots.get(i)!=Defaults.MOCK;
-        new AlertDialog.Builder(h).setTitle("Set with root")
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle("Set with root")
             .setMultiChoiceItems(names.toArray(new String[0]),ticked,(x,i,on)->ticked[i]=on)
             .setPositiveButton("Set",(x,w)->{
                 StringBuilder script=new StringBuilder();
@@ -88,7 +88,7 @@ final class Edition {
                 }
                 if(script.length()>0)applyDefaults(h,script.toString());
             })
-            .setNegativeButton("Cancel",null).show();
+            .setNegativeButton("Cancel",null));
     }
     private void applyDefaults(Home h,String script){
         setDefaults.setEnabled(false);status.setText("Waiting for Magisk approval to set default apps…");

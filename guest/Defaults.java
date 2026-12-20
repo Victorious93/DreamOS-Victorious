@@ -114,8 +114,8 @@ final class Defaults {
         String[] items=new String[SLOTS+1];
         for(int i=0;i<SLOTS;i++)items[i]=LABELS[i]+"\n"+state(i);
         items[SLOTS]="Files\n"+(installed(FILES)?label(FILES)+" · choose Always when Android asks":"Not installed · tap to get it");
-        new AlertDialog.Builder(h).setTitle("Default apps").setItems(items,(d,i)->choose(i))
-            .setNegativeButton("Close",null).show();
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle("Default apps").setItems(items,(d,i)->choose(i))
+            .setNegativeButton("Close",null));
     }
     private void choose(int slot){
         if(slot==SLOTS){
@@ -156,9 +156,9 @@ final class Defaults {
         }
     }
     private void guide(String message,Intent settings){
-        new AlertDialog.Builder(h).setTitle("Set default").setMessage(message)
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(h).setTitle("Set default").setMessage(message)
             .setPositiveButton("Open settings",(d,w)->h.open(settings))
-            .setNegativeButton("Cancel",null).show();
+            .setNegativeButton("Cancel",null));
     }
 
     /**
