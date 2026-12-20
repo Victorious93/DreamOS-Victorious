@@ -42,7 +42,7 @@ done
 
 host="$work/host"
 mkdir -p "$host/classes" "$host/dex"
-javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/Dashboard.java host/RomCheck.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java
+javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/BundleConfig.java host/Dashboard.java host/RomCheck.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java
 jar cf "$host/ui.jar" -C "$host/classes" .
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$host/dex" "$host/ui.jar"
 [[ -s $host/dex/classes.dex ]]
@@ -56,3 +56,6 @@ java -cp "$work/standard/classes" dev.victorious.dreamos.home.FleetPolicyTest
 
 javac --release 11 -cp "$host/classes" -d "$host/classes" tests/BugReportTest.java
 java -cp "$host/classes" dev.victorious.tools.BugReportTest
+
+javac --release 11 -cp "$host/classes" -d "$host/classes" tests/BundleConfigTest.java
+java -cp "$host/classes" dev.victorious.dreamos.host.BundleConfigTest
