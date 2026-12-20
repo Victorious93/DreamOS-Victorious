@@ -105,7 +105,7 @@ final class Fleet {
         int pad=Math.round(16*h.getResources().getDisplayMetrics().density);
         list.setPadding(pad,pad,pad,pad);
         scroll.addView(list);
-        AlertDialog dialog=new AlertDialog.Builder(h).setTitle("Fleet Manager").setView(scroll)
+        AlertDialog dialog=dev.victorious.tools.Theme.dialog(h).setTitle("Fleet Manager").setView(scroll)
             .setNegativeButton("Close",null).create();
         h.label(list,ready?"Compared with this offline bundle":"Bundle metadata unavailable. APK exports disabled.",14,Home.DIM);
         for(String[] app:APPS){
@@ -120,7 +120,7 @@ final class Fleet {
             item.setOnClickListener(v->{dialog.dismiss();select(app);});
             item.setFocusable(true);
         }
-        dialog.show();
+        dev.victorious.tools.Theme.show(dialog);
     }
     /** Opens the Fleet Manager entry for a package, used by Default apps for missing apps. */
     void offer(String id){
@@ -128,10 +128,31 @@ final class Fleet {
         for(String[] app:APPS)if(app[1].equals(id)){select(app);return;}
         show();
     }
+    /** Read-only fleet state for the Bug Test: rows of {status, name, detail}. */
+    java.util.List<String[]> snapshot(){
+        load();
+        java.util.List<String[]> out=new java.util.ArrayList<>();
+        if(!ready)out.add(new String[]{"WARN","Bundle metadata","unavailable; APK exports disabled"});
+        for(String[] app:APPS){
+            if("VictorRoot".equals(app[0])&&!"ROOTED".equals(Edition.NAME))continue;
+            Status s=new Status(app);
+            String st;
+            switch(s.state){
+                case SAME:case AHEAD:st="OK";break;
+                case DIFFERENT:case UNKNOWN:st=s.installed?"FAIL":"WARN";break;
+                case UPDATE:st="WARN";break;
+                default:st="INFO";
+            }
+            String detail=s.state.label+(s.installed?" · installed "+s.local:" · not installed");
+            if(!s.certificate.isEmpty())detail+=" · signer "+s.certificate.toLowerCase(Locale.ROOT);
+            out.add(new String[]{st,app[0],detail});
+        }
+        return out;
+    }
     private void select(String[] app){
         String id=app[1];
         Status s=new Status(app);
-        AlertDialog.Builder dialog=new AlertDialog.Builder(h).setTitle(app[0]).setNegativeButton("Back",(d,w)->show());
+        AlertDialog.Builder dialog=dev.victorious.tools.Theme.dialog(h).setTitle(app[0]).setNegativeButton("Back",(d,w)->show());
         String msg=s.state.label+"\n"+id+"\n\nDevice · "+s.local;
         if(!s.included.isEmpty())msg+="\nIncluded · "+s.included;
         if(!s.certificate.isEmpty())msg+="\nSigning certificate · "+s.certificate;
@@ -156,6 +177,6 @@ final class Fleet {
             Intent launch=h.getPackageManager().getLaunchIntentForPackage(id);
             if(launch!=null)dialog.setPositiveButton("Open",(d,w)->h.open(launch));
         }
-        dialog.setMessage(msg).show();
+        dev.victorious.tools.Theme.show(dialog.setMessage(msg));
     }
 }
