@@ -37,6 +37,7 @@ A Victorious Framework project for a customized Android operating-system experie
 | VMOS/vPhone-compatible bootable image | Planned (not implemented; import requirements unknown) |
 | Magisk / Xposed integration | Not bundled; root stays external and opt-in |
 | Location testing | Configuration only; no service or app implemented |
+| Default apps in DreamOS Home (guest) | Implemented for home, browser, SMS, phone, keyboard and mock location using your Victorious apps; compile-checked in CI, **untested in a guest** |
 
 See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are marked **Planned**.
 

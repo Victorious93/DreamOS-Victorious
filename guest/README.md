@@ -10,11 +10,32 @@ Standard and Rooted use two independent VMOS+ Android 15 ARM64 virtual machines 
 4. Inside Rooted, open Magisk → Modules → Install from storage, select DreamOS-Rooted-0.5.0-Magisk.zip and restart. The module requires Magisk 30.7 or higher and VMOS+ guest markers. Never install on a physical device.
 5. In each VM open DreamOS, sign in through Google Play and try installing and opening a free app. The launcher checks package availability only. A positive result does not establish certification or successful downloads. Get Aurora and Get F-Droid open their F-Droid pages in the guest browser until installed.
 6. In Rooted only, tap Check root and optionally grant temporary access to run id -u. Long press an app and choose Open Magisk. On the Superuser tab disable the matching app and restart it. Deny a new request if it has no entry. Magisk controls access. Denial does not conceal root or instantly close existing shells.
-7. After testing, use Home app to choose a default. VMOS may enforce its own home. Back up each working VM separately before adding personal accounts or data.
+7. After testing, open Default apps to make DreamOS the home screen and your Victorious apps the other defaults (see below). VMOS may enforce its own home. Back up each working VM separately before adding personal accounts or data.
 
 ## Fleet packages
 
-Use Fleet Manager to save an included APK, then open that file inside the VM. Installs and privileged access are optional. Both editions include ShizukuV, VictorFiles and VictorGPS test builds. VictorGPS works only after you choose it in Developer options → Select mock location app; the mock location then applies to every app in that guest. Rooted adds VictorSuite ARM64 and the optional VictorRoot 0.2.0 diagnostics dashboard. Magisk manages superuser grants. VictorSuite uses com.termux and may conflict with an existing Termux install. DroidCommand AI and Victorious Mesh are release links. Standard also links to VictorSuite. DreamOS makes no claim about the identity or latest version of external installations. ShizukuV requires compatible clients and separate authorization. No boot service is enabled.
+Use Fleet Manager to save an included APK, then open that file inside the VM. Installs and privileged access are optional. Both editions include ShizukuV, VictorFiles, VictorGPS, VictorSMS and Victorious Keyboard test builds. The two new APKs add about 142 MB to each edition. Victorious Browser and VictorLaunch are release links. VictorGPS works only after you choose it in Developer options → Select mock location app; the mock location then applies to every app in that guest. Rooted adds VictorSuite ARM64 and the optional VictorRoot 0.2.0 diagnostics dashboard. Magisk manages superuser grants. VictorSuite uses com.termux and may conflict with an existing Termux install. DroidCommand AI and Victorious Mesh are release links. Standard also links to VictorSuite. DreamOS makes no claim about the identity or latest version of external installations. ShizukuV requires compatible clients and separate authorization. No boot service is enabled.
+
+## Default apps
+
+Default apps on the DreamOS home screen lists each Android default and the Victorious app meant to hold it. It shows whether that app is installed, whether it is the default now, and what holds the default otherwise.
+
+| Default | Your app | Package | Build DreamOS includes |
+| --- | --- | --- | --- |
+| Home screen | DreamOS Home | this edition | itself |
+| Browser | Victorious Browser | com.victorious.browser | none yet: the repository has no release or CI artifact, so it is a release link |
+| SMS | VictorSMS | com.victorious.sms | v0.4.0 arm64-v8a debug release, pinned |
+| Phone | VictorSMS | com.victorious.sms | same APK |
+| Keyboard | Victorious Keyboard | com.victorious.keyboard.debug (com.victorious.keyboard is used if installed) | v0.1.0-debug-40ff9765, pinned |
+| Mock location | VictorGPS | com.victorious.gps | v0.1.0-debug, pinned |
+| Files | VictorFiles | ai.victorious.filemanager.debug | v0.1.2, pinned. Android has no default file manager setting; choose Always when Android asks which app opens a file |
+
+VictorLaunch (com.victorious.launch) is listed in Fleet Manager as an optional release link. DreamOS stays the home screen unless you choose VictorLaunch yourself. Camera, gallery, music, contacts, email, calendar, clock and assistant keep the guest's stock apps: no Victorious app declares those roles yet.
+
+- Tap a missing app to open its Fleet Manager entry and save the included APK.
+- Standard never changes a default itself. Each row opens the matching Android screen: the role request for DreamOS as home, Default apps for browser, SMS and phone, the keyboard list and picker for the keyboard, and Developer options for mock location.
+- Rooted adds Set my default apps with root. It lists only defaults whose app is installed and not yet set, with mock location unticked. After you confirm and Magisk approves, one su call runs `cmd role add-role-holder`, `ime enable` / `ime set` or `appops set … android:mock_location allow` for the ticked rows, using package names from DreamOS constants or Android's package manager only. The list then shows what Android reports as set.
+- SMS and Phone show Not offered by this guest when the VM has no telephony. Mock location applies to every app in the guest while VictorGPS runs, and apps can detect it.
 
 ## Offline updates
 
@@ -37,6 +58,8 @@ Set FLEET_APKS to the absolute path of an input folder. Supply these exact APKs 
 * VictorFiles.apk from [VictorFiles v0.1.2](https://github.com/Victorious93/VictorFiles/releases/tag/v0.1.2), app-debug.apk (manifest version 0.1.1-debug).
 * VictorGPS.apk from [VictorGPS v0.1.0-debug](https://github.com/Victorious93/victorgps/releases/tag/v0.1.0-debug), app-debug.apk (com.victorious.gps 0.1.0, debug-signed pre-release). Newer main builds exist only as expiring CI artifacts.
 * VictorRoot.apk from the locally supplied VictorRoot-0.2.0-debug.apk (com.victorious.victorroot, version code 2). Use the exact pinned artifact for this test build.
+* VictorSMS.apk from [VictorSMS v0.4.0](https://github.com/Victorious93/victorsms/releases/tag/v0.4.0), app-standard-arm64-v8a-debug.apk (com.victorious.sms 0.4.0, debug-signed). Same SHA-256 as fleet-manifest.
+* VictoriousKeyboard.apk from [Victorious Keyboard v0.1.0-debug-40ff9765](https://github.com/Victorious93/Victorious-Keyboard/releases/tag/v0.1.0-debug-40ff9765), app-debug.apk (com.victorious.keyboard.debug 0.1.0-debug+40ff976, debug-signed pre-release). Same SHA-256 as fleet-manifest.
 * VictorSuite.apk from [VictorSuite v0.118.3.65](https://github.com/Victorious93/VictorSuite/releases/tag/v0.118.3.65), arm64-v8a release.
 
 Use a Linux host with JDK 17 or 21, Python 3.10+, Android SDK platform 35 and build tools 36.0.0. Set ANDROID_HOME. Keep the test key outside the repository. Reuse it for subsequent builds.
