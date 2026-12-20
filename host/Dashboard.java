@@ -9,25 +9,36 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-
 import java.util.Locale;
+
 import dev.victorious.tools.Export;
 
 public final class Dashboard extends Activity {
     static final int BG=dev.victorious.tools.Theme.BG, CARD=dev.victorious.tools.Theme.CARD, INK=dev.victorious.tools.Theme.TEXT,
         SUB=dev.victorious.tools.Theme.DIM, MINT=dev.victorious.tools.Theme.CYAN, LILAC=dev.victorious.tools.Theme.MAGENTA;
     static final String ROM="https://github.com/vmos-dev/vmos-plus-roms/releases/download/vmos-vmos-plus-file-47-1707e3e9bcf9/vmos-api35-arm64-user-20030.7z";
+    static final int REQ_CHECK_FILE=812, REQ_SAVE_RECOVERED=813, REQ_SAVE_BUILTIN=814;
+
     final Export exporter=new Export(this);
-    TextView info,check;
-    Button choose,saveRom;
+    BundleConfig bundle=BundleConfig.defaults();
+    TextView info,check,embeddedStatus;
+    Button choose,saveRom,saveBuiltIn;
     File recovered;
     volatile boolean cancelling;
+    volatile boolean cancellingBuiltIn;
     boolean running;
+    boolean exportingBuiltIn;
     volatile boolean closed;
+
     int d(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     GradientDrawable shape(int start,int end){
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{start,end});
         g.setCornerRadius(d(19));return g;
+    }
+    GradientDrawable outlinedCard(int start,int end,int stroke){
+        GradientDrawable g=shape(start,end);
+        g.setStroke(Math.max(1,d(1)),stroke);
+        return g;
     }
     <T extends View>T put(LinearLayout p,T v,int gap){
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
@@ -49,10 +60,10 @@ public final class Dashboard extends Activity {
         boolean horizontal=p.getOrientation()==LinearLayout.HORIZONTAL;
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(horizontal?0:-1,-2,horizontal?1:0);
         if(p.getChildCount()>0 && horizontal)lp.setMarginStart(d(9));
-        if(!horizontal)lp.topMargin=d(16);
+        if(!horizontal)lp.topMargin=d(14);
         p.addView(b,lp);
-        b.setMinHeight(d(51));b.setAllCaps(false);b.setText(s);b.setTextSize(15);
-        b.setTextColor(bg==MINT?BG:INK);b.setPadding(d(9),d(12),d(9),d(12));
+        b.setMinHeight(d(49));b.setAllCaps(false);b.setText(s);b.setTextSize(15);
+        b.setTextColor(bg==MINT?BG:INK);b.setPadding(d(10),d(11),d(10),d(11));
         b.setBackground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x35ffffff),shape(bg,bg),null));
         b.setOnClickListener(action);return b;
     }
@@ -64,27 +75,53 @@ public final class Dashboard extends Activity {
                 .addCategory(Intent.CATEGORY_LAUNCHER));
     }
     LinearLayout card(LinearLayout p){
-        LinearLayout l=group(p,true,13);l.setBackground(shape(CARD,0xff101f2c));l.setPadding(d(17),d(17),d(17),d(17));return l;
+        LinearLayout l=group(p,true,13);l.setBackground(outlinedCard(CARD,0xff101f2c,0x4400e5ff));l.setPadding(d(17),d(17),d(17),d(17));return l;
+    }
+    BundleConfig loadBundleConfig(){
+        try(InputStream in=getAssets().open(BundleConfig.ASSET_PATH)){
+            return BundleConfig.parse(in);
+        }catch(IOException e){
+            return BundleConfig.defaults();
+        }
+    }
+    String bootGuideMessage(boolean root){
+        String pkg=root?"ZIP":"APK";
+        String romStep=bundle.romEmbedded
+            ?"1. Tap Save Built-In ROM above once to save "+bundle.romFilename+" to your phone storage (no download needed).\n\n"
+                +"2. Tap Launch Engine -> New VM -> Local and pick "+bundle.romFilename+". Create one VM for "+(root?"Rooted":"Non-Rooted")+"."
+            :"1. Tap Launch Engine -> New VM -> Local and pick the verified Android 15 .7z (build 20030). Create one VM for "+(root?"Rooted":"Non-Rooted")+".";
+        int stepOffset=bundle.romEmbedded?3:2;
+        return romStep
+            +"\n\n"+stepOffset+". Boot once, shut down and open VM settings -> Plugins. Enable Google Services. "
+            +(root?"Enable Magisk, save and restart.":"Leave Magisk off, save and restart.")
+            +"\n\n"+(stepOffset+1)+". Return here and tap Save "+pkg+". Transfer it into this guest using VMOS+ file transfer. "
+            +(root?"In the guest open Magisk -> Modules -> Install from storage, choose the ZIP and restart."
+                  :"Open the APK in the guest and install it.")
+            +"\n\n"+(stepOffset+2)+". Open DreamOS -> Fleet Manager to install only the Victorious tools you want. "
+            +(root?"Rooted includes VictorSuite and VictorRoot diagnostics.":"Non-Rooted includes VictorFiles, VictorGPS and ShizukuV.");
     }
     void edition(LinearLayout p,boolean root){
-        String name=root?"Rooted":"Standard";
+        String name=root?"Rooted":"Non-Rooted";
         LinearLayout l=card(p);
-        title(l,root?"02    /    MAGISK":"01    /    NO ROOT",11,root?LILAC:MINT,0).setLetterSpacing(.13f);
+        l.setBackground(outlinedCard(CARD,root?0xff1d1228:0xff101f2c,root?0x55ff2bd6:0x5500e5ff));
+        title(l,root?"02    /    ROOTED (MAGISK)":"01    /    NON-ROOTED (STANDARD)",11,root?LILAC:MINT,0).setLetterSpacing(.13f);
         title(l,"DreamOS "+name,23,INK,8);
-        line(l,root?"Google Play, Superuser controls and VictorSuite.":"Google Play, VictorFiles, VictorGPS and ShizukuV with optional ADB access.",15,SUB,7);
-        LinearLayout actions=group(l,false,15);
-        button(actions,"Setup",0xff253b50,v->dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this).setTitle("Set up "+name)
-            .setMessage("1. Open VMOS+ → New VM → Local. Pick the original Android 15 .7z. Create a separate VM for each edition.\n\n2. Boot once, shut down and open VM settings → Plugins. Enable Google Services. "+
-                (root?"Enable Magisk, save and restart.":"Leave Magisk off, save and restart.")+
-                "\n\n3. Return here and save the "+(root?"ZIP":"APK")+". Transfer it to this guest using VMOS+ file transfer. "+
-                (root?"In the guest open Magisk → Modules → Install from storage. Choose the ZIP and restart.":"Open the APK in the guest and install it.")+
-                "\n\n4. Open DreamOS → Fleet Manager. Save and install only the tools you want. ShizukuV, VictorFiles, VictorGPS and VictorRoot (Rooted only) are test builds.")
-            .setPositiveButton("Open VMOS+",(dialog,w)->manager()).setNegativeButton("Close",null)));
-        button(actions,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.5.0-Magisk.zip":"DreamOS-Standard-0.5.0.apk"));
+        line(l,root
+            ?"Android 15 guest with Magisk 30.7 superuser, Google Play, VictorSuite and VictorRoot."
+            :"Android 15 guest with Google Play, VictorFiles, VictorGPS, ShizukuV and optional ADB.",15,SUB,7);
+        LinearLayout primary=group(l,false,15);
+        button(primary,"Launch Engine",root?0xff3a1d44:MINT,v->manager());
+        button(primary,root?"Save ZIP":"Save APK",0xff253b50,v->exporter.save(root?"DreamOS-Rooted-0.5.0-Magisk.zip":"DreamOS-Standard-0.5.0.apk"));
+        button(l,"Boot Guide",0xff1b2b3e,v->dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this)
+            .setTitle("Boot DreamOS "+name)
+            .setMessage(bootGuideMessage(root))
+            .setPositiveButton("Launch Engine",(dialog,w)->manager())
+            .setNegativeButton("Close",null)));
     }
     @Override public void onCreate(Bundle saved){
         setTheme(android.R.style.Theme_Material_NoActionBar);
         super.onCreate(saved);
+        bundle=loadBundleConfig();
         if(saved!=null)exporter.restore(saved.getString("export"));
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);getWindow().setBackgroundDrawable(new ColorDrawable(BG));
         scroll.setOnApplyWindowInsetsListener((v,in)->{
@@ -100,56 +137,104 @@ public final class Dashboard extends Activity {
         });
         LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);scroll.addView(p);
         p.setPadding(d(18),d(22),d(18),d(32));
-        title(p,"VICTORIOUS    /    VMOS+",12,MINT,0).setLetterSpacing(.16f);
+        title(p,"VICTORIOUS    /    DREAMOS ENGINE",12,MINT,0).setLetterSpacing(.16f);
         title(p,"DreamOS",38,INK,7);
         info=line(p,"",14,SUB,6);
-        LinearLayout hero=card(p);hero.setBackground(shape(0xff143e47,0xff142038));
+
+        // Status Banner Card: Built-In ROM Ready vs External ROM Mode
+        LinearLayout hero=card(p);
+        hero.setBackground(outlinedCard(
+            bundle.romEmbedded?0xff0f3542:0xff1a1530,
+            0xff111b2e,
+            bundle.romEmbedded?0x8800e5ff:0x88ff2bd6));
         FrameLayout band=put(hero,new FrameLayout(this),0);
         LinearLayout words=new LinearLayout(this);words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(0,d(9),d(106),d(9));
+        words.setPadding(0,d(4),d(106),d(4));
         band.addView(words,new FrameLayout.LayoutParams(-1,-2));
-        title(words,"Virtual machines",23,INK,0);
-        line(words,"Create, start and back up your guests.",14,0xffc1dce1,7);
+        title(words,bundle.romEmbedded?"BUILT-IN ROM READY":"EXTERNAL ROM MODE",11,bundle.romEmbedded?MINT:LILAC,0).setLetterSpacing(.14f);
+        title(words,bundle.romEmbedded?"All-in-One Android 15 ROM":"DreamOS Boot Hub",22,INK,6);
+        line(words,bundle.romEmbedded
+            ?"Build 20030 (818 MiB) is packed inside this app. Save it once, then import into VMOS+ for your ROMs."
+            :"Lightweight host build. Use Get ROM or Check file below, or build with DREAMOS_ROM to embed the ROM.",14,0xffc1dce1,6);
         band.addView(new Layers(this),new FrameLayout.LayoutParams(d(100),d(88),Gravity.END|Gravity.CENTER_VERTICAL));
-        button(hero,"Open VMOS+    →",MINT,v->manager());
-        button(hero,"Control Center",0xff253b50,v->dev.victorious.tools.ControlCenter.show(this,"Host"));
+
+        if(bundle.romEmbedded){
+            embeddedStatus=line(hero,"Ready to extract "+bundle.romFilename+" (no download required).",13,MINT,10);
+            saveBuiltIn=button(hero,"Save Built-In ROM",MINT,v->{
+                if(exportingBuiltIn){cancellingBuiltIn=true;saveBuiltIn.setEnabled(false);return;}
+                if(running){Toast.makeText(this,"Finish the current ROM check first.",Toast.LENGTH_SHORT).show();return;}
+                try{
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
+                        .putExtra(Intent.EXTRA_TITLE,bundle.romFilename),REQ_SAVE_BUILTIN);
+                }catch(RuntimeException e){embeddedStatus.setText("No Android document picker available.");}
+            });
+            button(hero,"Launch Engine    ->",0xff253b50,v->manager());
+        }else{
+            button(hero,"Launch Engine    ->",MINT,v->manager());
+        }
+
+        // Focused ROM Boot Hub section
+        title(p,bundle.isDual()?"Your DreamOS ROMs":"Your DreamOS ROM",21,INK,22);
+        line(p,bundle.isDual()
+            ?"Run Non-Rooted and Rooted side by side in separate VMs inside this app."
+            :"Focused single-edition build ("+bundle.editionLabel()+").",14,SUB,5);
+        if(bundle.hasStandard())edition(p,false);
+        if(bundle.hasRooted())edition(p,true);
+
+        // Tools & ROM Verifier tucked neatly below
+        title(p,"Diagnostics & ROM Tools",18,INK,22);
+        LinearLayout tools=card(p);
+        title(tools,"Control Center",17,INK,0);
+        line(tools,"Inspect host RAM, storage, process memory and copy a safe diagnostic report.",14,SUB,6);
+        button(tools,"Open Control Center",0xff253b50,v->dev.victorious.tools.ControlCenter.show(this,"Host"));
+
         LinearLayout rom=card(p);
-        title(rom,"Android 15   /   ARM64",19,INK,0);
-        check=line(rom,"Build 20030  ·  818 MiB  ·  Keep the .7z intact",14,SUB,6);
+        title(rom,"Android 15   /   ARM64 Verifier",17,INK,0);
+        check=line(rom,"Build 20030  ·  818 MiB  ·  Verify or recover an external .7z",14,SUB,6);
         LinearLayout actions=group(rom,false,14);
         button(actions,"Get ROM",0xff253b50,v->go(new Intent(Intent.ACTION_VIEW,Uri.parse(ROM))));
         choose=button(actions,"Check file",0xff253b50,v->{
             if(running){cancelling=true;choose.setEnabled(false);return;}
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),812);}
+            if(exportingBuiltIn){Toast.makeText(this,"Finish saving the built-in ROM first.",Toast.LENGTH_SHORT).show();return;}
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),REQ_CHECK_FILE);}
             catch(RuntimeException e){check.setText("No Android document picker found.");}
         });
         saveRom=button(rom,"Save recovered .7z",MINT,v->{
             try{
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),813);
+                    .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),REQ_SAVE_RECOVERED);
             }catch(RuntimeException e){check.setText("No document picker available.");}
         });
         saveRom.setVisibility(View.GONE);
         File[] old=getCacheDir().listFiles((dir,name)->name.startsWith("dream-recover-"));
         if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
-        title(p,"Guest setup",21,INK,23);
-        line(p,"Use one fresh virtual machine per edition.",14,SUB,5);
-        edition(p,false);edition(p,true);
-        line(p,"Local test build  ·  DreamOS 0.5.0  /  VMOS+ 1.2.3.3",12,SUB,19);
+
+        line(p,"DreamOS "+bundle.version+"  ·  "+bundle.editionLabel()+"  ·  VMOS+ 1.2.3.3",12,SUB,19);
         setContentView(scroll);
     }
     @Override protected void onResume(){
         super.onResume();
-        info.setText(String.format(Locale.getDefault(),"Host Android %s    •    %.1f GiB available",Build.VERSION.RELEASE,new StatFs(getFilesDir().getPath()).getAvailableBytes()/1073741824.0));
+        double availGb=0.0;
+        try{availGb=new StatFs(getFilesDir().getPath()).getAvailableBytes()/1073741824.0;}
+        catch(RuntimeException ignored){}
+        info.setText(String.format(Locale.getDefault(),"Host Android %s  •  %.1f GiB free  •  %s",
+            Build.VERSION.RELEASE,availGb,bundle.romEmbedded?"Built-In ROM":"External ROM"));
     }
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("export",exporter.pending());}
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
         if(code==Export.REQUEST){exporter.finish(uri);return;}
-        if(uri==null || !"content".equals(uri.getScheme()) || running)return;
-        if(code==813){
+        if(uri==null || !"content".equals(uri.getScheme()))return;
+        if(code==REQ_SAVE_BUILTIN){
+            if(exportingBuiltIn || running || !bundle.romEmbedded)return;
+            exportBuiltInRom(uri);
+            return;
+        }
+        if(running || exportingBuiltIn)return;
+        if(code==REQ_SAVE_RECOVERED){
             if(recovered==null){check.setText("Check the ZIP again to prepare a verified copy.");return;}
             File file=recovered;
             recovered=null;
@@ -164,7 +249,7 @@ public final class Dashboard extends Activity {
                         byte[] buffer=new byte[262144];
                         for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);
                     }
-                    msg="Saved. Choose New VM → Local in VMOS+ and select the new .7z.";
+                    msg="Saved. Choose New VM -> Local in VMOS+ and select the new .7z.";
                 }catch(Exception e){msg="Save failed. Remove the incomplete copy and check the source ZIP again.";}
                 finally{file.delete();}
                 final String resultText=msg;
@@ -172,11 +257,53 @@ public final class Dashboard extends Activity {
             },"SaveROM").start();
             return;
         }
-        if(code!=812)return;
+        if(code!=REQ_CHECK_FILE)return;
         discard();
         cancelling=false;
         setBusy(true,"Reading the selected file…");
         new Thread(()->inspect(uri),"DreamROM").start();
+    }
+    void setBuiltInBusy(boolean busy,String message){
+        exportingBuiltIn=busy;
+        if(saveBuiltIn!=null){
+            saveBuiltIn.setText(busy?"Cancel Extraction":"Save Built-In ROM");
+            saveBuiltIn.setEnabled(true);
+        }
+        if(embeddedStatus!=null)embeddedStatus.setText(message);
+    }
+    void exportBuiltInRom(Uri uri){
+        cancellingBuiltIn=false;
+        setBuiltInBusy(true,"Extracting built-in ROM  ·  0%");
+        new Thread(()->{
+            String msg;
+            long written=0L;
+            long expected=bundle.romSize>0?bundle.romSize:RomCheck.SIZE;
+            int lastPct=-1;
+            try(InputStream in=getAssets().open(bundle.romAsset);
+                OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                if(out==null)throw new IOException("No output stream");
+                byte[] buf=new byte[262144];
+                for(int n;(n=in.read(buf))!=-1;){
+                    if(closed || cancellingBuiltIn)throw new InterruptedIOException();
+                    out.write(buf,0,n);
+                    written+=n;
+                    int pct=(int)Math.min(100L,(written*100L)/expected);
+                    if(pct!=lastPct){
+                        lastPct=pct;
+                        final int shown=pct;
+                        runOnUiThread(()->{if(!closed && embeddedStatus!=null)embeddedStatus.setText("Extracting built-in ROM  ·  "+shown+"%");});
+                    }
+                }
+                out.flush();
+                msg="Saved "+bundle.romFilename+". Tap Launch Engine -> New VM -> Local and select it.";
+            }catch(InterruptedIOException e){
+                msg="Extraction cancelled. Delete any partial file before retrying.";
+            }catch(Exception e){
+                msg="Extraction failed. Check free storage (~900 MiB needed) and retry.";
+            }
+            final String resultText=msg;
+            runOnUiThread(()->{if(!closed)setBuiltInBusy(false,resultText);});
+        },"BuiltInROM").start();
     }
     void setBusy(boolean busy,String message){
         running=busy;
@@ -205,7 +332,7 @@ public final class Dashboard extends Activity {
             if(result==null){setBusy(false,"Read failed. Check local storage, download completion and file access.");return;}
             String msg;
             switch(result){
-                case VERIFIED: msg="Verified · Build 20030. Choose New VM → Local in VMOS+."; break;
+                case VERIFIED: msg="Verified · Build 20030. Choose New VM -> Local in VMOS+."; break;
                 case WRAPPED: recovered=file;msg="Verified ROM inside a ZIP. Save the .7z below and import that copy.";break;
                 case SHORT: msg="Too short for build 20030. Check whether the download finished.";break;
                 case LARGE: msg="Larger than build 20030. Check the selected version.";break;
@@ -218,7 +345,7 @@ public final class Dashboard extends Activity {
         });
     }
     void discard(){if(recovered!=null){recovered.delete();recovered=null;}}
-    @Override protected void onDestroy(){closed=true;discard();super.onDestroy();}
+    @Override protected void onDestroy(){closed=true;cancelling=true;cancellingBuiltIn=true;discard();super.onDestroy();}
     static final class Layers extends View {
         final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         Layers(Context c){super(c);}

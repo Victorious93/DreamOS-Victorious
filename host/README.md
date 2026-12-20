@@ -49,3 +49,7 @@ mkdir -p build/check
 javac --release 11 -d build/check host/RomCheck.java tests/RomCheckTest.java
 java -cp build/check dev.victorious.dreamos.host.RomCheckTest "$ROM_PATH"
 ```
+
+## Single-App Dual-ROM All-in-One builds
+
+To bundle the verified Android 15 ROM directly inside the host APK (`DREAMOS_ROM=...`) or build a focused single-edition APK (`DREAMOS_EDITION=dual|standard|rooted`), see [docs/ALL_IN_ONE_APP.md](../docs/ALL_IN_ONE_APP.md).

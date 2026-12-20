@@ -44,7 +44,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are mar
 See the [VMOS+ Android 15 reference pair and optional Magisk checks](docs/VMOS_PLUS.md).
 See [DreamOS Home](guest/README.md) for the Android 15 Standard APK and Rooted Magisk module.
 
-See the [VMOS+ dashboard test build](host/README.md) for guest exports, ROM checks and signing limitations.
+See the [VMOS+ dashboard test build](host/README.md) for guest exports, ROM checks and signing limitations, and [docs/ALL_IN_ONE_APP.md](docs/ALL_IN_ONE_APP.md) for Single-App Dual-ROM All-in-One packaging.
 
 ## Requirements
 
