@@ -16,6 +16,19 @@
             <action android:name="android.intent.action.MAIN"/>
             <category android:name="android.intent.category.LAUNCHER"/>
         </intent>
+        <package android:name="com.victorious.sms"/>
+        <package android:name="com.victorious.keyboard"/>
+        <package android:name="com.victorious.keyboard.debug"/>
+        <package android:name="com.victorious.browser"/>
+        <package android:name="com.victorious.launch"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod"/>
+        </intent>
         <package android:name="com.victorious.victorroot"/>
         <package android:name="com.topjohnwu.magisk"/>
     </queries>

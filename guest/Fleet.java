@@ -22,6 +22,10 @@ final class Fleet {
         {"VictorGPS","com.victorious.gps","victorgps","Mock location for app testing. After installing, choose it in Developer options → Select mock location app. Every app in this guest sees the mock location while it runs, and apps can detect it."},
         {"VictorSuite","com.termux","VictorSuite","Terminal and Linux tools. Shares its package ID with Termux. Keep an existing Termux installation if you need its data."},
         {"VictorRoot","com.victorious.victorroot","VictorRoot","Optional diagnostics for root manager apps. Superuser decisions remain in the installed provider."},
+        {"VictorSMS","com.victorious.sms","victorsms","SMS, MMS and phone app. Make it the default SMS and phone app under Default apps. Text messages and calls need a guest with telephony; many virtual guests have none."},
+        {"VictoriousKeyboard","com.victorious.keyboard.debug","Victorious-Keyboard","Keyboard with encrypted clipboard and developer row. After installing, turn it on and choose it under Default apps → Keyboard."},
+        {"Victorious Browser","com.victorious.browser","victorious-browser","Browser with web interception tools. No release build exists yet. Once installed, choose it under Default apps → Browser."},
+        {"VictorLaunch","com.victorious.launch","victorlaunch","Alternative home launcher. DreamOS stays the default home screen unless you choose VictorLaunch in Home app."},
         {"DroidCommand AI","ai.droidcommand.app","droidcommand-AI","Optional device assistant. Set up permissions inside this guest."},
         {"Victorious Mesh","com.victorious.mesh","victorious-mesh","Optional guest network client."}
     };
@@ -52,6 +56,7 @@ final class Fleet {
     }
     private boolean bundled(String[] app){
         return app[0].equals("ShizukuV")||app[0].equals("VictorFiles")||app[0].equals("VictorGPS")
+            ||app[0].equals("VictorSMS")||app[0].equals("VictoriousKeyboard")
             ||("ROOTED".equals(Edition.NAME)&&(app[0].equals("VictorSuite")||app[0].equals("VictorRoot")));
     }
     private static String signer(SigningInfo signing){
@@ -116,6 +121,12 @@ final class Fleet {
             item.setFocusable(true);
         }
         dialog.show();
+    }
+    /** Opens the Fleet Manager entry for a package, used by Default apps for missing apps. */
+    void offer(String id){
+        load();
+        for(String[] app:APPS)if(app[1].equals(id)){select(app);return;}
+        show();
     }
     private void select(String[] app){
         String id=app[1];

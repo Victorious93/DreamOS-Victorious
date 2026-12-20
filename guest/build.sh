@@ -18,13 +18,13 @@ else
     sed 's/label="DreamOS"/label="DreamOS Rooted"/' AndroidManifest.xml > "$tmp/AndroidManifest.xml"
 fi
 mkdir -p "$tmp/assets/dreamos"
-for app in ShizukuV VictorFiles VictorGPS VictorSuite VictorRoot; do
+for app in ShizukuV VictorFiles VictorGPS VictorSMS VictoriousKeyboard VictorSuite VictorRoot; do
     if [[ ( $app == VictorSuite || $app == VictorRoot ) && $edition == standard ]]; then continue; fi
     cp "$FLEET_APKS/$app.apk" "$tmp/assets/dreamos/"
 done
 python3 catalog.py "$tmp/assets/dreamos" "$bt" "$edition"
 "$bt/aapt2" link -A "$tmp/assets" -0 apk --manifest "$tmp/AndroidManifest.xml" -I "$sdk" -o "$tmp/app.apk" "$tmp/res.zip"
-javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java FleetPolicy.java ../shared/Export.java ../shared/ControlCenter.java "$edition/Edition.java"
+javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java FleetPolicy.java Defaults.java ../shared/Export.java ../shared/ControlCenter.java "$edition/Edition.java"
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
 "$bt/d8" --lib "$sdk" --min-api 35 --output "$tmp/dex" "$tmp/app.jar"
 jar uf "$tmp/app.apk" -C "$tmp/dex" classes.dex

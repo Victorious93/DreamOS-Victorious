@@ -33,7 +33,7 @@ for edition in standard rooted; do
     fi
     "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
     javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
-        guest/Home.java guest/Fleet.java guest/FleetPolicy.java shared/Export.java shared/ControlCenter.java "guest/$edition/Edition.java"
+        guest/Home.java guest/Fleet.java guest/FleetPolicy.java guest/Defaults.java shared/Export.java shared/ControlCenter.java "guest/$edition/Edition.java"
     jar cf "$out/app.jar" -C "$out/classes" .
     "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
     [[ -s $out/dex/classes.dex ]]
