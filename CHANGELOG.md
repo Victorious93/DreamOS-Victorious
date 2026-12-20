@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 ### Added
+- DreamOS Home **Bug Test / Self-Check** (`guest/SelfCheck.java`, `shared/BugReport.java`): a read-only on-device check opened from the **Bug Test** button on DreamOS Home or from **Control Center → Bug Test**. It reports the edition (Standard or Rooted), Android version and API, CPU ABIs, VMOS build markers, memory and storage, Google Play/Services, Aurora and F-Droid, Default apps state and Fleet app install/signer state. On Rooted it also reports whether the Magisk app and an `su` binary are present, without running `su`. **Copy bug report** copies a plain-text report. Status badges: OK, WARN, FAIL, INFO. Host-tested and CI-built only; not yet tested on a phone or inside VMOS+.
+- Shared dark neon dialog theme (`shared/Theme.java`): `#0B0F1A` background, cyan `#00E5FF` titles and buttons, magenta `#FF2BD6` accents.
+
+### Changed
+- DreamOS Home and the host dashboard now use the dark neon fleet palette, with outlined neon cards, header status pills (edition, Android version and API) and ripple buttons.
+
+### Fixed
+- Every dialog in DreamOS Home, Fleet Manager, Default apps, the Rooted panel, Control Center and the host dashboard now uses the dark dialog theme with the DreamOS background.
+- `Home.open` and the host dashboard document pickers now also catch `SecurityException` and other runtime failures instead of crashing.
+- `isPackageSuspended` failures no longer break the store buttons.
+- The app list skips entries with no activity info or label.
+- Control Center handles a missing clipboard service, memory service or storage stats, and an empty ABI list.
+- The host dashboard now applies system-bar insets on Android 8-10 hosts.
 - CI guest artifacts (`.github/workflows/guest-artifacts.yml`, `scripts/fetch-guest-fleet.sh`): builds DreamOS Home 0.5.0 guest packages with `guest/build.sh` and uploads `DreamOS-Standard-0.5.0.apk`, `DreamOS-Rooted-0.5.0-Magisk.zip`, `SHA256SUMS.txt` and `BUILD-INFO.txt` as the `dreamos-home-0.5.0-guest` Actions artifact. The five public fleet inputs are downloaded from their releases; the pinned ShizukuV and VictorRoot inputs are stored in `guest/fleet-inputs/` because CI cannot download them without a token. All seven are checked against `guest/fleet.sha256`. Signing uses an ephemeral CI test key created per run and never committed. Guest packages only, no VMOS+ files. CI-built only; not tested on a physical phone or inside a VMOS+ guest.
 - Default apps (guest/Defaults.java) in both editions: shows which Victorious app should hold home, browser, SMS, phone, keyboard and mock location, what holds each now, and opens Android's own screens to change it. Rooted adds a confirmed, Magisk-approved root step (cmd role / ime / appops) for the ticked defaults. VictorSMS v0.4.0 (arm64) and Victorious Keyboard v0.1.0-debug are now included and SHA-256 pinned; Victorious Browser has no build to include yet. Compile-checked in CI and covered by host tests (tests/test_defaults.py). Untested inside a VMOS+ guest.
 - DreamOS 0.5.0 test builds add offline Fleet Manager version and signer comparisons, 12 update policy checks, and an optional VictorRoot diagnostic APK in Rooted.
