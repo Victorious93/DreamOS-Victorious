@@ -23,6 +23,8 @@ public final class Home extends Activity {
     private EditText query;
     private final dev.victorious.tools.Export exporter=new dev.victorious.tools.Export(this);
     private final Fleet fleet=new Fleet(this,exporter);
+    static final int ROLE_REQUEST=812;
+    final Defaults defaults=new Defaults(this,fleet);
     @Override protected void onSaveInstanceState(Bundle out){
         super.onSaveInstanceState(out);out.putString("export",exporter.pending());
     }
@@ -143,6 +145,7 @@ public final class Home extends Activity {
         button(nav,"Settings",v->open(new Intent(Settings.ACTION_SETTINGS)));
         button(nav,"Home app",v->open(new Intent(Settings.ACTION_HOME_SETTINGS)));
         button(row(body),"Control Center",v->dev.victorious.tools.ControlCenter.show(this,Edition.NAME));
+        button(row(body),"Default apps   •   Use your Victorious apps",v->defaults.show());
         button(row(body),"Fleet Manager   •   Apps and updates",v->fleet.show());
         LinearLayout stores=panel(body);
         label(stores,"App stores",17,MINT);
