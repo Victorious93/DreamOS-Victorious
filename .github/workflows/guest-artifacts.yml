@@ -26,6 +26,8 @@ jobs:
           echo "::add-mask::$pw"
           echo "DREAMOS_PASSWORD=$pw" >> "$GITHUB_ENV"
           echo "DREAMOS_KEYSTORE=$ks" >> "$GITHUB_ENV"
+          # GITHUB_ENV only applies to later steps, so export the password here too.
+          export DREAMOS_PASSWORD="$pw"
           keytool -genkeypair -keystore "$ks" -storetype PKCS12 -storepass:env DREAMOS_PASSWORD \
             -alias dreamos -dname "CN=DreamOS CI Test Build" -keyalg RSA -keysize 3072 -validity 30
       - name: Build DreamOS Home 0.5.0 guest packages
