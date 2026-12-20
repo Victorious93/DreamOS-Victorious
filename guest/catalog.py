@@ -11,6 +11,8 @@ PACKAGES = {
     "ShizukuV": "com.victorious.shizukuv",
     "VictorSuite": "com.termux",
     "VictorRoot": "com.victorious.victorroot",
+    "VictorSMS": "com.victorious.sms",
+    "VictoriousKeyboard": "com.victorious.keyboard.debug",
 }
 
 

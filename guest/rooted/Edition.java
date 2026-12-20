@@ -9,7 +9,8 @@ import java.util.concurrent.TimeUnit;
 final class Edition {
     static final String NAME="ROOTED";
     private TextView status;
-    private Button check;
+    private Button check,setDefaults;
+    private volatile java.lang.Process defaultsRun;
     private volatile java.lang.Process probe;
     private volatile boolean closed;
     private void superuser(Home h){
@@ -29,6 +30,7 @@ final class Edition {
         LinearLayout controls=h.row(panel);
         h.button(controls,"Superuser",v->superuser(h));
         check=h.button(controls,"Check root",v->verifyRoot(h));
+        setDefaults=h.button(h.row(panel),"Set my default apps with root",v->chooseDefaults(h));
         h.label(panel,"Hold an app below to manage its access.",13,Home.DIM);
     }
     void appMenu(Home h,String title,String id){
@@ -57,6 +59,56 @@ final class Edition {
             if(!closed)h.runOnUiThread(()->{status.setText(result);check.setEnabled(true);});
         },"GuestRootCheck").start();
     }
+    /** Lists the defaults your installed Victorious apps can take, then applies the ticked ones in one su call. */
+    private void chooseDefaults(Home h){
+        Defaults d=h.defaults;
+        int user=android.os.Process.myUid()/100000;
+        java.util.List<Integer> slots=new java.util.ArrayList<>();
+        java.util.List<String> names=new java.util.ArrayList<>();
+        for(int i=0;i<Defaults.SLOTS;i++){
+            if(d.isSet(i)||d.rootCommand(i,user)==null)continue;
+            slots.add(i);names.add(Defaults.LABELS[i]);
+        }
+        if(slots.isEmpty()){
+            new AlertDialog.Builder(h).setTitle("Default apps")
+                .setMessage("Every default that an installed Victorious app can take is already set. Install more from Fleet Manager, or check Default apps.")
+                .setPositiveButton("Default apps",(x,w)->d.show()).setNegativeButton("Close",null).show();
+            return;
+        }
+        boolean[] ticked=new boolean[slots.size()];
+        for(int i=0;i<ticked.length;i++)ticked[i]=slots.get(i)!=Defaults.MOCK;
+        new AlertDialog.Builder(h).setTitle("Set with root")
+            .setMultiChoiceItems(names.toArray(new String[0]),ticked,(x,i,on)->ticked[i]=on)
+            .setPositiveButton("Set",(x,w)->{
+                StringBuilder script=new StringBuilder();
+                for(int i=0;i<ticked.length;i++){
+                    if(!ticked[i])continue;
+                    String command=d.rootCommand(slots.get(i),user);
+                    if(command!=null)script.append(script.length()==0?"":"; ").append(command);
+                }
+                if(script.length()>0)applyDefaults(h,script.toString());
+            })
+            .setNegativeButton("Cancel",null).show();
+    }
+    private void applyDefaults(Home h,String script){
+        setDefaults.setEnabled(false);status.setText("Waiting for Magisk approval to set default apps…");
+        new Thread(()->{
+            boolean ran=false;
+            try{
+                defaultsRun=new ProcessBuilder("su","-c",script).redirectErrorStream(true).start();
+                defaultsRun.getOutputStream().close();
+                ran=!closed && defaultsRun.waitFor(60,TimeUnit.SECONDS);
+            }catch(InterruptedException e){Thread.currentThread().interrupt();}
+            catch(IOException|SecurityException ignored){}
+            finally{java.lang.Process p=defaultsRun;if(p!=null && p.isAlive())p.destroyForcibly();}
+            boolean finished=ran;
+            if(!closed)h.runOnUiThread(()->{
+                setDefaults.setEnabled(true);
+                status.setText(finished?"Default apps updated where Android accepted the change. The list shows what is set now.":"Root unavailable, denied or timed out. No defaults were confirmed.");
+                h.defaults.show();
+            });
+        },"GuestDefaults").start();
+    }
     private void stopProbe(){java.lang.Process p=probe;if(p!=null && p.isAlive())p.destroyForcibly();}
-    void stop(){closed=true;stopProbe();}
+    void stop(){closed=true;stopProbe();java.lang.Process p=defaultsRun;if(p!=null && p.isAlive())p.destroyForcibly();}
 }

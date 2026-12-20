@@ -15,7 +15,7 @@ class CatalogTests(unittest.TestCase):
     def test_rejects_changed_bytes_before_running_tools(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            for name in ("ShizukuV", "VictorFiles", "VictorGPS"):
+            for name in ("ShizukuV", "VictorFiles", "VictorGPS", "VictorSMS", "VictoriousKeyboard"):
                 (folder / (name + ".apk")).write_bytes(b"not a pinned file")
             with self.assertRaisesRegex(ValueError, "does not match"):
                 catalog(folder, folder, "standard")
