@@ -78,3 +78,16 @@ VMOS+ 1.2.3.3 is closed-source, so DreamOS does not rewrite VMOS+ internal bytec
 ## Pre-Flight Check
 
 The Boot Hub has a **Run Pre-Flight Check** card under Diagnostics & ROM Tools. It is read-only and checks the phone (Android 8.0+, ARM64, memory, free storage), this app's engine package, the bundled DreamOS editions and, in all-in-one builds, the built-in ROM's size and SHA-256. Use **Copy report** to share the result. Host-tested and CI-built only; not yet tested on a phone.
+
+## Host Build Preflight (CLI)
+
+Before building, check that this computer has the tools and inputs (read-only, no downloads):
+
+```bash
+python3 -m dreamos vmos check-allinone \
+  --vmos-base /path/to/vmos-plus-1.2.3.3.apk \
+  --rom /path/to/vmos-api35-arm64-user-20030.7z \
+  --edition dual --build-dir build
+```
+
+It checks Python, the JDK tools (`javac`, `jar`, `keytool`), `ANDROID_HOME` (Android 35 platform and build-tools `aapt2`, `d8`, `zipalign`, `apksigner`), the optional VMOS+ APK and Android 15 ROM against their pinned sizes and SHA-256, and the guest packages for `--edition dual|standard|rooted`. Add `--json` for machine-readable output. Exit code `0` means ready, `1` means something required is missing or mismatched (or the edition is invalid). Inputs that are not passed are reported as warnings.

@@ -39,6 +39,8 @@ public final class Home extends Activity {
     private static final String PREFS="dreamos_home";
     private SharedPreferences prefs;
     private PinStore pins=new PinStore();
+    private int chip=AppFilter.ALL;
+    private final TextView[] chipViews=new TextView[AppFilter.CHIPS.length];
     private LinearLayout checklistCard,checklistBody;
     private TextView checklistProgress,checklistBar;
     private Button checklistToggle,checklistHide;
@@ -197,6 +199,7 @@ public final class Home extends Activity {
         query=add(body,new EditText(this),0);query.setSingleLine(true);query.setHint("Search apps");
         query.setTextColor(WHITE);query.setHintTextColor(DIM);query.setTextSize(16);
         query.setPadding(dp(16),dp(13),dp(16),dp(13));query.setBackground(neonCard(0xff121a2b,dev.victorious.tools.Theme.LINE));
+        buildChips(body);
         appCount=label(body,"",13,DIM);
         list=add(body,new LinearLayout(this),0);list.setOrientation(LinearLayout.VERTICAL);
         query.addTextChangedListener(new TextWatcher(){
@@ -208,7 +211,7 @@ public final class Home extends Activity {
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
     @Override protected void onNewIntent(Intent i){
-        super.onNewIntent(i);query.setText("");query.clearFocus();scroll.scrollTo(0,0);
+        super.onNewIntent(i);query.setText("");query.clearFocus();chip=AppFilter.ALL;scroll.scrollTo(0,0);
     }
     @Override protected void onResume(){
         super.onResume();refreshStores();refreshChecklist();
@@ -224,7 +227,6 @@ public final class Home extends Activity {
     private void render(){
         list.removeAllViews();
         String typed=query.getText().toString().trim();
-        String needle=typed.toLowerCase(Locale.ROOT);
         PackageManager pm=getPackageManager();
         List<String> packages=new ArrayList<>();
         List<String> titles=new ArrayList<>();
@@ -233,6 +235,9 @@ public final class Home extends Activity {
             packages.add(a.activityInfo.packageName);
             titles.add(loaded==null||loaded.length()==0?a.activityInfo.packageName:loaded.toString());
         }
+        List<String> pinnedList=pins.list();
+        chip=AppFilter.normalize(chip);
+        updateChips(packages,titles,typed,pinnedList);
         int pinnedShown=0,shown=0;
         List<Integer> order=pins.order(packages);
         int pinnedPresent=pins.pinnedPresent(packages);
@@ -241,9 +246,9 @@ public final class Home extends Activity {
             ResolveInfo a=apps.get(index);
             ActivityInfo ai=a.activityInfo;
             String title=titles.get(index);
-            if(!(title+" "+ai.packageName).toLowerCase(Locale.ROOT).contains(needle))continue;
+            if(!AppFilter.visible(chip,title,ai.packageName,typed,pinnedList))continue;
             boolean pinned=pins.isPinned(ai.packageName);
-            if(pinned&&pinnedShown==0)sectionHeader("★  PINNED",MAGENTA);
+            if(pinned&&pinnedShown==0&&chip!=AppFilter.PINNED)sectionHeader("★  PINNED",MAGENTA);
             if(!pinned&&pinnedShown>0&&!headerAll){sectionHeader("ALL APPS",MINT);headerAll=true;}
             if(pinned)pinnedShown++;
             shown++;
@@ -257,14 +262,61 @@ public final class Home extends Activity {
             item.setOnClickListener(v->open(Intent.makeMainActivity(new ComponentName(ai.packageName,ai.name))));
             item.setOnLongClickListener(v->{appMenu(title,ai.packageName);return true;});
         }
-        if(shown==0)label(list,"No matching apps",15,DIM);
+        if(shown==0){
+            TextView empty=label(list,AppFilter.emptyMessage(chip,AppFilter.groupSize(chip,packages,pinnedList),typed),15,DIM);
+            empty.setPadding(dp(14),dp(14),dp(14),dp(14));
+            empty.setBackground(neonCard(0xff111827,chip==AppFilter.PINNED?0xff5a2070:dev.victorious.tools.Theme.LINE));
+        }
         if(appCount!=null){
-            String base=needle.isEmpty()
-                ?apps.size()+(apps.size()==1?" app":" apps")
-                :shown+" of "+apps.size()+" apps match \""+typed+"\"";
+            String base=AppFilter.countLine(chip,shown,AppFilter.groupSize(chip,packages,pinnedList),apps.size(),typed);
             appCount.setText(pinnedPresent>0?base+"   •   "+pinnedPresent+" pinned   •   hold an app to pin":base+"   •   hold an app to pin");
         }
     }
+
+    // ---- Quick-filter chips (All / Pinned / Fleet) ------------------------------------------
+
+    /** Horizontal dark-neon chip row right under the search box. */
+    private void buildChips(LinearLayout body){
+        HorizontalScrollView strip=add(body,new HorizontalScrollView(this),0);
+        strip.setHorizontalScrollBarEnabled(false);
+        strip.setBackgroundColor(BG);
+        strip.setFillViewport(false);
+        LinearLayout rowChips=new LinearLayout(this);
+        rowChips.setOrientation(LinearLayout.HORIZONTAL);
+        strip.addView(rowChips);
+        for(int c:AppFilter.CHIPS){
+            final int which=c;
+            TextView t=new TextView(this);
+            t.setText(AppFilter.chipLabel(c,0));t.setTextSize(14);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(16),dp(9),dp(16),dp(9));
+            t.setMinHeight(dp(44));
+            t.setClickable(true);t.setFocusable(true);
+            t.setOnClickListener(v->{chip=which;render();});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+            lp.setMargins(dp(3),dp(4),dp(6),dp(4));
+            rowChips.addView(t,lp);
+            chipViews[c]=t;
+        }
+    }
+
+    private void updateChips(List<String> packages,List<String> titles,String typed,List<String> pinnedList){
+        for(int c:AppFilter.CHIPS){
+            TextView t=chipViews[c];
+            if(t==null)continue;
+            boolean active=c==chip;
+            int accent=c==AppFilter.PINNED?MAGENTA:MINT;
+            t.setText(AppFilter.chipLabel(c,AppFilter.count(c,packages,titles,typed,pinnedList)));
+            t.setTextColor(active?BG:WHITE);
+            t.setTypeface(active?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+            GradientDrawable shape=active?card(accent):neonCard(BG,dev.victorious.tools.Theme.LINE);
+            t.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(c==AppFilter.PINNED?0x44ff2bd6:0x4400e5ff),shape,null));
+            t.setSelected(active);
+            t.setContentDescription(t.getText()+(active?", selected":"")+". Filter apps");
+        }
+    }
+
     private void sectionHeader(String text,int color){
         TextView h=label(list,text,12,color);
         h.setLetterSpacing(0.14f);h.setTypeface(Typeface.DEFAULT_BOLD);

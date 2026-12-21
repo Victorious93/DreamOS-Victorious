@@ -13,6 +13,7 @@ from .checksum import ChecksumError, verify_sums, write_sums
 from .envcheck import assess, collect
 from .vmos import VmosError, apply_overlay, check_rom, diff_roms, list_rom
 from .vmos_plus import check_pair
+from .allinone import format_text, preflight
 from .profile import ProfileError, load_profile
 
 
@@ -43,6 +44,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--edition", choices=["standard", "rooted"])
     p.add_argument("--google", help="VMOS+ Android 15 Google Services plugin archive")
     p.add_argument("--magisk", help="optional VMOS+ plugin ZIP to compare offline")
+    p = vs.add_parser("check-allinone", help="read-only check that this host can build the DreamOS all-in-one APK")
+    p.add_argument("--vmos-base", help="VMOS+ 1.2.3.3 APK to verify against the pinned size and SHA-256")
+    p.add_argument("--rom", help="Android 15 ROM .7z to verify against the pinned size and SHA-256")
+    p.add_argument("--edition", default="dual", help="dual, standard or rooted (default: dual)")
+    p.add_argument("--build-dir", default="build", help="directory holding the built guest packages (default: build)")
+    p.add_argument("--android-home", help="Android SDK root (default: $ANDROID_HOME)")
+    p.add_argument("--build-tools", help="build-tools version (default: $BUILD_TOOLS or 36.0.0)")
+    p.add_argument("--json", action="store_true", help="print the report as JSON")
     p = vs.add_parser("check", help="check VMOS Pro ROM zip layout/naming")
     p.add_argument("rom")
     p = vs.add_parser("list", help="list ROM files with SHA-256 (JSON)")
@@ -74,6 +83,19 @@ def main(argv: list[str] | None = None) -> int:
             if args.strict and not report["assessment"]["aosp_build_ready"]:
                 return 1
         elif args.command == "vmos":
+            if args.vmos_cmd == "check-allinone":
+                try:
+                    report = preflight(android_home=args.android_home, build_tools=args.build_tools,
+                                       vmos_base=args.vmos_base, rom=args.rom, edition=args.edition,
+                                       build_dir=args.build_dir)
+                except ValueError as exc:
+                    if args.json:
+                        print(json.dumps({"ready": False, "error": str(exc)}, indent=2))
+                    else:
+                        print(f"ERROR: {exc}", file=sys.stderr)
+                    return 1
+                print(json.dumps(report, indent=2) if args.json else format_text(report))
+                return 0 if report["ready"] else 1
             if args.vmos_cmd == "check-plus":
                 report = check_pair(args.apk, args.rom, args.magisk, args.google, args.edition)
                 print(json.dumps(report, indent=2))
