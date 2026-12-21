@@ -38,6 +38,11 @@ final class RomCheck {
         }
         return verify(in,null,progress);
     }
+    // Export destinations must contain the raw image. Never unwrap a second ZIP here.
+    static State verifySaved(InputStream saved,Progress progress) throws IOException {
+        if(saved==null)throw new IOException("Cannot reopen saved document");
+        return verify(saved,null,progress);
+    }
     private static State verify(InputStream in,OutputStream out,Progress progress) throws IOException {
         MessageDigest md;
         try{md=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
