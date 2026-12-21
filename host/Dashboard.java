@@ -12,6 +12,7 @@ import java.io.*;
 import java.util.Locale;
 
 import dev.victorious.tools.Export;
+import dev.victorious.tools.BugReport;
 
 public final class Dashboard extends Activity {
     static final int BG=dev.victorious.tools.Theme.BG, CARD=dev.victorious.tools.Theme.CARD, INK=dev.victorious.tools.Theme.TEXT,
@@ -21,7 +22,9 @@ public final class Dashboard extends Activity {
 
     final Export exporter=new Export(this);
     BundleConfig bundle=BundleConfig.defaults();
-    TextView info,check,embeddedStatus;
+    TextView info,check,embeddedStatus,preflightStatus;
+    Button preflight;
+    boolean preflightRunning;
     Button choose,saveRom,saveBuiltIn;
     File recovered;
     volatile boolean cancelling;
@@ -189,6 +192,12 @@ public final class Dashboard extends Activity {
         line(tools,"Inspect host RAM, storage, process memory and copy a safe diagnostic report.",14,SUB,6);
         button(tools,"Open Control Center",0xff253b50,v->dev.victorious.tools.ControlCenter.show(this,"Host"));
 
+        LinearLayout pre=card(p);
+        title(pre,"Pre-Flight Check",17,INK,0);
+        preflightStatus=line(pre,"Read-only check of this phone, storage, engine and "
+            +(bundle.romEmbedded?"the built-in ROM":"the DreamOS bundle")+" before you save or import.",14,SUB,6);
+        preflight=button(pre,bundle.romEmbedded?"Run Pre-Flight Check (verifies built-in ROM)":"Run Pre-Flight Check",0xff253b50,v->runPreFlight());
+
         LinearLayout rom=card(p);
         title(rom,"Android 15   /   ARM64 Verifier",17,INK,0);
         check=line(rom,"Build 20030  ·  818 MiB  ·  Verify or recover an external .7z",14,SUB,6);
@@ -343,6 +352,35 @@ public final class Dashboard extends Activity {
             }
             setBusy(false,msg);
         });
+    }
+    /** Read-only Pre-Flight Check. Runs on a background thread because hashing the built-in ROM takes a few seconds. */
+    void runPreFlight(){
+        if(preflightRunning)return;
+        preflightRunning=true;
+        if(preflight!=null)preflight.setEnabled(false);
+        if(preflightStatus!=null)preflightStatus.setText(bundle.romEmbedded?"Checking the phone and verifying the built-in ROM…  0%":"Checking the phone…");
+        final BundleConfig b=bundle;
+        new Thread(()->{
+            String[] rom;
+            BugReport report;
+            try{
+                rom=HostSelfCheck.verifyEmbeddedRom(this,b,pct->runOnUiThread(()->{
+                    if(!closed && preflightStatus!=null)preflightStatus.setText("Checking the phone and verifying the built-in ROM…  "+pct+"%");
+                }));
+                report=HostSelfCheck.run(this,b,rom);
+            }catch(RuntimeException e){
+                report=new BugReport("DreamOS Pre-Flight Check");
+                report.add(BugReport.WARN,"Pre-Flight Check","could not finish: "+e.getClass().getSimpleName());
+            }
+            final BugReport done=report;
+            runOnUiThread(()->{
+                preflightRunning=false;
+                if(closed)return;
+                if(preflight!=null)preflight.setEnabled(true);
+                if(preflightStatus!=null)preflightStatus.setText("Last result: "+done.summary());
+                HostSelfCheck.showResult(this,done,this::runPreFlight);
+            });
+        },"DreamPreFlight").start();
     }
     void discard(){if(recovered!=null){recovered.delete();recovered=null;}}
     @Override protected void onDestroy(){closed=true;cancelling=true;cancellingBuiltIn=true;discard();super.onDestroy();}

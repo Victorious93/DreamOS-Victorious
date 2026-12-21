@@ -14,6 +14,7 @@ import java.util.*;
 import static dev.victorious.dreamos.home.FleetPolicy.State;
 import java.io.IOException;
 import dev.victorious.tools.Export;
+import dev.victorious.tools.Theme;
 
 final class Fleet {
     private static final String[][] APPS={
@@ -108,11 +109,22 @@ final class Fleet {
         AlertDialog dialog=dev.victorious.tools.Theme.dialog(h).setTitle("Fleet Manager").setView(scroll)
             .setNegativeButton("Close",null).create();
         h.label(list,ready?"Compared with this offline bundle":"Bundle metadata unavailable. APK exports disabled.",14,Home.DIM);
+        java.util.List<State> states=new java.util.ArrayList<>();
+        TextView totals=ready?h.label(list,"",14,Home.MINT):null;
         for(String[] app:APPS){
             if("VictorRoot".equals(app[0])&&!"ROOTED".equals(Edition.NAME))continue;
             Status s=new Status(app);
+            states.add(s.state);
             LinearLayout item=h.panel(list);
-            h.label(item,app[0],17,Home.WHITE);
+            LinearLayout head=new LinearLayout(h);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView name=new TextView(h);
+            name.setText(app[0]);name.setTextSize(17);name.setTextColor(Home.WHITE);
+            head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            String pillText=FleetPolicy.pill(s.state)+(s.disabled&&s.installed?" · DISABLED":"");
+            head.addView(Theme.pill(h,pillText,pillColor(s.state,s.disabled)));
+            item.addView(head);
             int color=s.state==State.DIFFERENT||s.state==State.UNKNOWN?0xffffbc88:Home.MINT;
             h.label(item,s.state.label+(s.disabled?" · Disabled":""),
                     14,color);
@@ -120,7 +132,18 @@ final class Fleet {
             item.setOnClickListener(v->{dialog.dismiss();select(app);});
             item.setFocusable(true);
         }
+        if(totals!=null)totals.setText(FleetPolicy.summary(states.toArray(new State[0])));
         dev.victorious.tools.Theme.show(dialog);
+    }
+    static int pillColor(State s,boolean disabled){
+        if(disabled&&"INSTALLED".equals(FleetPolicy.pill(s)))return Theme.WARN;
+        switch(FleetPolicy.pillKind(s)){
+            case "ok":return Theme.OK;
+            case "update":return Theme.MAGENTA;
+            case "missing":return Theme.CYAN;
+            case "dim":return Theme.DIM;
+            default:return Theme.WARN;
+        }
     }
     /** Opens the Fleet Manager entry for a package, used by Default apps for missing apps. */
     void offer(String id){

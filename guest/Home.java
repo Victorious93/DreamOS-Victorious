@@ -35,7 +35,7 @@ public final class Home extends Activity {
             exporter.finish(result==RESULT_OK && data!=null?data.getData():null);
     }
     private final Edition edition=new Edition();
-    private TextView summary,storeState;
+    private TextView summary,storeState,appCount;
     private Button play,aurora,fdroid;
     private static final String PLAY="com.android.vending", GMS="com.google.android.gms",
             GSF="com.google.android.gsf", AURORA="com.aurora.store", FDROID="org.fdroid.fdroid";
@@ -188,6 +188,7 @@ public final class Home extends Activity {
         query=add(body,new EditText(this),0);query.setSingleLine(true);query.setHint("Search apps");
         query.setTextColor(WHITE);query.setHintTextColor(DIM);query.setTextSize(16);
         query.setPadding(dp(16),dp(13),dp(16),dp(13));query.setBackground(neonCard(0xff121a2b,dev.victorious.tools.Theme.LINE));
+        appCount=label(body,"",13,DIM);
         list=add(body,new LinearLayout(this),0);list.setOrientation(LinearLayout.VERTICAL);
         query.addTextChangedListener(new TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
@@ -228,7 +229,11 @@ public final class Home extends Activity {
             item.setOnClickListener(v->open(Intent.makeMainActivity(new ComponentName(ai.packageName,ai.name))));
             item.setOnLongClickListener(v->{edition.appMenu(this,title,ai.packageName);return true;});
         }
-        if(list.getChildCount()==0)label(list,"No matching apps",15,DIM);
+        int shown=list.getChildCount();
+        if(shown==0)label(list,"No matching apps",15,DIM);
+        if(appCount!=null)appCount.setText(needle.isEmpty()
+            ?apps.size()+(apps.size()==1?" app":" apps")
+            :shown+" of "+apps.size()+" apps match \""+query.getText().toString().trim()+"\"");
     }
     /** Called by Control Center (reflection keeps shared code independent of the guest). */
     public void showBugTest(){SelfCheck.show(this);}

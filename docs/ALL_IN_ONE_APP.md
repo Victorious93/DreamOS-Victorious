@@ -74,3 +74,7 @@ Omit `DREAMOS_ROM` to build the lightweight host APK (`build/DreamOS-VMOS-0.5.0-
 ## First-Time Import Limitation (Honest Note)
 
 VMOS+ 1.2.3.3 is closed-source, so DreamOS does not rewrite VMOS+ internal bytecode or bypass its VM database. On first setup, tap **Save Built-In ROM** once to save `dreamos-android15.7z` to local storage, then pick it once in VMOS+ (**New VM → Local**) for each ROM you want (Non-Rooted and/or Rooted). After that one-time import, both ROMs boot right inside the same DreamOS app with zero external downloads.
+
+## Pre-Flight Check
+
+The Boot Hub has a **Run Pre-Flight Check** card under Diagnostics & ROM Tools. It is read-only and checks the phone (Android 8.0+, ARM64, memory, free storage), this app's engine package, the bundled DreamOS editions and, in all-in-one builds, the built-in ROM's size and SHA-256. Use **Copy report** to share the result. Host-tested and CI-built only; not yet tested on a phone.

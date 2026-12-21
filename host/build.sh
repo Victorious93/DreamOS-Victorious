@@ -36,7 +36,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/classes" "$tmp/dex"
 "$bt/apksigner" verify "$VMOS_BASE"
 javac --release 11 -encoding UTF-8 -cp "$sdk" -d "$tmp/classes" \
-    BundleConfig.java Dashboard.java RomCheck.java \
+    BundleConfig.java Dashboard.java RomCheck.java PreFlight.java HostSelfCheck.java \
     ../shared/Export.java ../shared/ControlCenter.java ../shared/Theme.java ../shared/BugReport.java
 jar cf "$tmp/ui.jar" -C "$tmp/classes" .
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$tmp/dex" "$tmp/ui.jar"
