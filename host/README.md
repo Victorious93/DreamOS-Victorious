@@ -6,7 +6,9 @@ This local test build adds a new launcher activity to the VMOS+ global Android a
 
 The output keeps the package ID com.vmos.plus and uses a local test certificate. It cannot be installed over an official build or alongside it in the same Android installation. Use a spare ARM64 test device without an existing VMOS+ installation. Keep any existing VMOS+ installation and guest data intact. Official updates and functions depending on vendor signatures may fail. Do not use personal accounts on an unverified test build.
 
-The ROM and Google Services and Magisk plugin downloads remain separate. Use Get ROM, keep the original 7z file and choose Check file. Open VMOS+ and choose New VM → Local to select the same file. After first boot follow Setup for the selected edition. Save the guest APK or module into Downloads and transfer it into the guest. The ZIP is a guest Magisk module, never a ROM or host installer.
+For an All-in-One build, choose Save Built-In ROM and save to local Downloads. Wait for the saved file to pass verification. DreamOS reopens both built-in and recovered exports after closing the output stream and checks the raw 7z signature, byte count and SHA-256 against Android 15 build 20030. If the document provider cannot reopen the file, use Check file before importing it. If the file fails verification, discard the incomplete export and retry.
+
+For a lightweight build, use Get ROM, keep the original 7z file and choose Check file. Google Services and Magisk remain separate plugin downloads in both builds. Open VMOS+ and choose New VM → Local to select the same file. After first boot follow Setup for the selected edition. Save the guest APK or module into Downloads and transfer it into the guest. The ZIP is a guest Magisk module, never a ROM or host installer.
 
 ## Build locally
 

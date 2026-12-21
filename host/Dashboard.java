@@ -74,6 +74,10 @@ public final class Dashboard extends Activity {
         try{startActivity(i);}catch(RuntimeException e){Toast.makeText(this,"Could not open this action",Toast.LENGTH_LONG).show();}
     }
     void manager(){
+        if(exportingBuiltIn || running){
+            Toast.makeText(this,"Wait for the ROM operation to finish.",Toast.LENGTH_SHORT).show();
+            return;
+        }
         go(new Intent(Intent.ACTION_MAIN).setClassName("com.vmos.plus","com.vmos.plus.MainActivity")
                 .addCategory(Intent.CATEGORY_LAUNCHER));
     }
@@ -258,7 +262,7 @@ public final class Dashboard extends Activity {
                         byte[] buffer=new byte[262144];
                         for(int n;(n=in.read(buffer))!=-1;)out.write(buffer,0,n);
                     }
-                    msg="Saved. Choose New VM -> Local in VMOS+ and select the new .7z.";
+                    msg=verifyDestination(uri,false);
                 }catch(Exception e){msg="Save failed. Remove the incomplete copy and check the source ZIP again.";}
                 finally{file.delete();}
                 final String resultText=msg;
@@ -280,31 +284,49 @@ public final class Dashboard extends Activity {
         }
         if(embeddedStatus!=null)embeddedStatus.setText(message);
     }
+    String verifyDestination(Uri uri,boolean builtIn) throws InterruptedIOException {
+        RomCheck.State state;
+        try(InputStream saved=getContentResolver().openInputStream(uri)){
+            state=RomCheck.verifySaved(saved,pct->{
+                if(closed || (builtIn && cancellingBuiltIn))throw new InterruptedIOException();
+                runOnUiThread(()->{
+                    if(!closed)(builtIn?embeddedStatus:check).setText("Verifying saved ROM  ·  "+pct+"%");
+                });
+            });
+        }catch(InterruptedIOException e){
+            throw e;
+        }catch(IOException | RuntimeException e){
+            return "Could not reopen the saved ROM. Use Check file before importing, or save to Downloads.";
+        }
+        if(state!=RomCheck.State.VERIFIED)
+            return "Saved file failed verification ("+state+"). Do not import it. Save again to local storage.";
+        return "Saved and verified Android 15. Tap Launch Engine → New VM → Local and select the saved .7z.";
+    }
     void exportBuiltInRom(Uri uri){
         cancellingBuiltIn=false;
         setBuiltInBusy(true,"Extracting built-in ROM  ·  0%");
         new Thread(()->{
             String msg;
-            long written=0L;
-            long expected=bundle.romSize>0?bundle.romSize:RomCheck.SIZE;
-            int lastPct=-1;
-            try(InputStream in=getAssets().open(bundle.romAsset);
-                OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
-                if(out==null)throw new IOException("No output stream");
-                byte[] buf=new byte[262144];
-                for(int n;(n=in.read(buf))!=-1;){
-                    if(closed || cancellingBuiltIn)throw new InterruptedIOException();
-                    out.write(buf,0,n);
-                    written+=n;
-                    int pct=(int)Math.min(100L,(written*100L)/expected);
-                    if(pct!=lastPct){
-                        lastPct=pct;
-                        final int shown=pct;
-                        runOnUiThread(()->{if(!closed && embeddedStatus!=null)embeddedStatus.setText("Extracting built-in ROM  ·  "+shown+"%");});
+            try{
+                try(InputStream in=getAssets().open(bundle.romAsset);
+                    OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new IOException("No output stream");
+                    long written=0;
+                    int last=-1;
+                    byte[] buf=new byte[262144];
+                    for(int n;(n=in.read(buf))!=-1;){
+                        if(closed || cancellingBuiltIn)throw new InterruptedIOException();
+                        out.write(buf,0,n);
+                        written+=n;
+                        int pct=(int)(written*100/RomCheck.SIZE);
+                        if(pct!=last){
+                            last=pct;
+                            runOnUiThread(()->{if(!closed)embeddedStatus.setText("Saving ROM  ·  "+pct+"%");});
+                        }
                     }
+                    out.flush();
                 }
-                out.flush();
-                msg="Saved "+bundle.romFilename+". Tap Launch Engine -> New VM -> Local and select it.";
+                msg=verifyDestination(uri,true);
             }catch(InterruptedIOException e){
                 msg="Extraction cancelled. Delete any partial file before retrying.";
             }catch(Exception e){
