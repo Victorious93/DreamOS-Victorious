@@ -85,3 +85,9 @@ Host tests simulate module installer checks. Android 15 APK signatures, the abse
 ## Control Center
 
 Open Control Center for the launcher process CPU and proportional memory (PSS), Android-reported RAM and available storage. The guest may report virtual resource values. The report excludes package lists and device identifiers. Copy report places the current sample on the clipboard.
+
+## Move pinned apps between guests
+
+In DreamOS Home, hold an app and choose **Pin to Top**. Open **Pinned apps → Back up** and save the layout in Downloads. Wait for verification, then copy the .pins file outside the guest before replacing a VM. In either edition, choose **Pinned apps → Restore**, review the package names and select **Replace pins**. Cancel preserves your existing layout. Missing apps remain hidden until installed.
+
+The layout contains up to 48 ordered package names in plain text with a binary SHA-256 checksum for corruption detection. Keep it private. It contains no installed apps, app data, system settings, service permissions or Magisk grants. Use a separate VM backup to preserve those.
