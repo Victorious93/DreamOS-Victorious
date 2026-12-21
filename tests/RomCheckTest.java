@@ -26,8 +26,20 @@ public final class RomCheckTest {
                 zip.putNextEntry(new ZipEntry("module.prop"));
             }
             test(new FileInputStream(wrap),tmp,RomCheck.State.ZIP);
+            check(RomCheck.verifySaved(new ByteArrayInputStream(header),p->{})==RomCheck.State.SHORT);
+            try(InputStream zip=new FileInputStream(wrap)){
+                check(RomCheck.verifySaved(zip,p->{})==RomCheck.State.OTHER);
+            }
+            try{
+                RomCheck.verifySaved(new ByteArrayInputStream(header),p->{throw new InterruptedIOException();});
+                throw new AssertionError("Cancellation ignored");
+            }catch(InterruptedIOException expected){ /* user cancelled */ }
             if(args.length==0)return;
             File image=new File(args[0]);
+            try(InputStream saved=new FileInputStream(image)){
+                check(RomCheck.verifySaved(saved,p->{})==RomCheck.State.VERIFIED);
+                System.out.println("Passed saved image readback");
+            }
             test(new FileInputStream(image),tmp,RomCheck.State.VERIFIED);
             test(new SequenceInputStream(new FileInputStream(image),new ByteArrayInputStream(header)),tmp,RomCheck.State.LARGE);
             test(new FilterInputStream(new FileInputStream(image)){
