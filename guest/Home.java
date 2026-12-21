@@ -36,6 +36,12 @@ public final class Home extends Activity {
     }
     private final Edition edition=new Edition();
     private TextView summary,storeState,appCount;
+    private static final String PREFS="dreamos_home";
+    private SharedPreferences prefs;
+    private PinStore pins=new PinStore();
+    private LinearLayout checklistCard,checklistBody;
+    private TextView checklistProgress,checklistBar;
+    private Button checklistToggle,checklistHide;
     private Button play,aurora,fdroid;
     private static final String PLAY="com.android.vending", GMS="com.google.android.gms",
             GSF="com.google.android.gsf", AURORA="com.aurora.store", FDROID="org.fdroid.fdroid";
@@ -146,6 +152,8 @@ public final class Home extends Activity {
     }
     @Override public void onCreate(Bundle state){
         super.onCreate(state);if(state!=null)exporter.restore(state.getString("export"));
+        prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        try{pins=PinStore.decode(prefs.getString("pins",null));}catch(RuntimeException ignored){pins=new PinStore();}
         scroll=new ScrollView(this);
         scroll.setBackgroundColor(BG);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(BG));
@@ -170,11 +178,12 @@ public final class Home extends Activity {
         button(nav,"Home app",v->open(new Intent(Settings.ACTION_HOME_SETTINGS)));
         LinearLayout tools=row(body);
         button(tools,"Control Center",v->dev.victorious.tools.ControlCenter.show(this,Edition.NAME));
-        Button bug=button(tools,"Bug Test",v->SelfCheck.show(this));
+        Button bug=button(tools,"Bug Test",v->showBugTest());
         bug.setTextColor(MAGENTA);
         bug.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ff2bd6),neonCard(0xff1a1230,0xff5a2070),null));
         button(row(body),"Default apps   •   Use your Victorious apps",v->defaults.show());
         button(row(body),"Fleet Manager   •   Apps and updates",v->fleet.show());
+        buildChecklist(body);
         LinearLayout stores=panel(body);
         label(stores,"App stores",17,MINT);
         storeState=label(stores,"",14,WHITE);
@@ -202,7 +211,7 @@ public final class Home extends Activity {
         super.onNewIntent(i);query.setText("");query.clearFocus();scroll.scrollTo(0,0);
     }
     @Override protected void onResume(){
-        super.onResume();refreshStores();
+        super.onResume();refreshStores();refreshChecklist();
         long free=0;
         try{free=new StatFs(getFilesDir().getPath()).getAvailableBytes();}catch(RuntimeException ignored){}
         summary.setText(String.format(Locale.getDefault(),"Android %s   •   %.1f GiB free",android.os.Build.VERSION.RELEASE,free/1073741824.0));
@@ -214,28 +223,195 @@ public final class Home extends Activity {
     }
     private void render(){
         list.removeAllViews();
-        String needle=query.getText().toString().trim().toLowerCase(Locale.ROOT);
+        String typed=query.getText().toString().trim();
+        String needle=typed.toLowerCase(Locale.ROOT);
         PackageManager pm=getPackageManager();
+        List<String> packages=new ArrayList<>();
+        List<String> titles=new ArrayList<>();
         for(ResolveInfo a:apps){
-            ActivityInfo ai=a.activityInfo;
             CharSequence loaded=a.loadLabel(pm);
-            String title=loaded==null||loaded.length()==0?ai.packageName:loaded.toString();
+            packages.add(a.activityInfo.packageName);
+            titles.add(loaded==null||loaded.length()==0?a.activityInfo.packageName:loaded.toString());
+        }
+        int pinnedShown=0,shown=0;
+        List<Integer> order=pins.order(packages);
+        int pinnedPresent=pins.pinnedPresent(packages);
+        boolean headerAll=false;
+        for(int index:order){
+            ResolveInfo a=apps.get(index);
+            ActivityInfo ai=a.activityInfo;
+            String title=titles.get(index);
             if(!(title+" "+ai.packageName).toLowerCase(Locale.ROOT).contains(needle))continue;
-            TextView item=label(list,title,16,WHITE);
+            boolean pinned=pins.isPinned(ai.packageName);
+            if(pinned&&pinnedShown==0)sectionHeader("★  PINNED",MAGENTA);
+            if(!pinned&&pinnedShown>0&&!headerAll){sectionHeader("ALL APPS",MINT);headerAll=true;}
+            if(pinned)pinnedShown++;
+            shown++;
+            TextView item=label(list,(pinned?"★  ":"")+title,16,WHITE);
             android.graphics.drawable.Drawable icon=a.loadIcon(pm);
             if(icon!=null){icon.setBounds(0,0,dp(36),dp(36));item.setCompoundDrawablesRelative(icon,null,null,null);}
             item.setCompoundDrawablePadding(dp(14));item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(12),dp(9),dp(12),dp(9));item.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4400e5ff),neonCard(0xff111827,dev.victorious.tools.Theme.LINE),null));
+            item.setPadding(dp(12),dp(9),dp(12),dp(9));
+            item.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(pinned?0x44ff2bd6:0x4400e5ff),
+                neonCard(pinned?0xff1a1230:0xff111827,pinned?0xff5a2070:dev.victorious.tools.Theme.LINE),null));
             item.setOnClickListener(v->open(Intent.makeMainActivity(new ComponentName(ai.packageName,ai.name))));
-            item.setOnLongClickListener(v->{edition.appMenu(this,title,ai.packageName);return true;});
+            item.setOnLongClickListener(v->{appMenu(title,ai.packageName);return true;});
         }
-        int shown=list.getChildCount();
         if(shown==0)label(list,"No matching apps",15,DIM);
-        if(appCount!=null)appCount.setText(needle.isEmpty()
-            ?apps.size()+(apps.size()==1?" app":" apps")
-            :shown+" of "+apps.size()+" apps match \""+query.getText().toString().trim()+"\"");
+        if(appCount!=null){
+            String base=needle.isEmpty()
+                ?apps.size()+(apps.size()==1?" app":" apps")
+                :shown+" of "+apps.size()+" apps match \""+typed+"\"";
+            appCount.setText(pinnedPresent>0?base+"   •   "+pinnedPresent+" pinned   •   hold an app to pin":base+"   •   hold an app to pin");
+        }
     }
+    private void sectionHeader(String text,int color){
+        TextView h=label(list,text,12,color);
+        h.setLetterSpacing(0.14f);h.setTypeface(Typeface.DEFAULT_BOLD);
+        h.setPadding(dp(6),dp(10),0,dp(2));
+    }
+
+    private void savePins(){
+        if(prefs==null)return;
+        try{prefs.edit().putString("pins",pins.encode()).apply();}catch(RuntimeException ignored){}
+    }
+
+    /**
+     * Long-press menu shared by both editions: open, pin/unpin and reorder pinned apps, app info,
+     * plus the edition's own entry (Standard: app info only; Rooted: the existing Magisk access help).
+     */
+    void appMenu(String title,String id){
+        boolean pinned=pins.isPinned(id);
+        List<String> labels=new ArrayList<>();
+        List<Runnable> actions=new ArrayList<>();
+        labels.add("Open");actions.add(()->{
+            Intent i=getPackageManager().getLaunchIntentForPackage(id);
+            if(i!=null)open(i);else details(id);
+        });
+        if(pinned){
+            labels.add("Unpin");actions.add(()->{pins.unpin(id);savePins();render();toast(title+" unpinned");});
+            if(pins.indexOf(id)>0){
+                labels.add("Move up");actions.add(()->{pins.moveUp(id);savePins();render();});
+                labels.add("Move to top");actions.add(()->{pins.moveToTop(id);savePins();render();});
+            }
+            if(pins.indexOf(id)<pins.size()-1){
+                labels.add("Move down");actions.add(()->{pins.moveDown(id);savePins();render();});
+            }
+        }else{
+            labels.add("Pin to Top");actions.add(()->{
+                if(pins.pinTop(id)){savePins();render();toast(title+" pinned to the top");}
+                else toast(pins.size()>=PinStore.MAX_PINS?"Pinned list is full ("+PinStore.MAX_PINS+")":"Could not pin this app");
+            });
+        }
+        labels.add("App info");actions.add(()->details(id));
+        if("ROOTED".equals(Edition.NAME)){
+            labels.add("Root access help");actions.add(()->edition.appMenu(this,title,id));
+        }
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this).setTitle((pinned?"★  ":"")+title)
+            .setItems(labels.toArray(new String[0]),(d,w)->{if(w>=0&&w<actions.size())actions.get(w).run();})
+            .setNegativeButton("Cancel",null));
+    }
+    private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
+
+    // ---- Setup Checklist -----------------------------------------------------------------
+
+    private void buildChecklist(LinearLayout body){
+        checklistCard=panel(body);
+        checklistCard.setBackground(neonCard(0xff121a2b,MAGENTA));
+        LinearLayout head=row(checklistCard);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=add(head,new TextView(this),1);
+        title.setText("SETUP CHECKLIST");title.setTextSize(13);title.setTextColor(MAGENTA);
+        title.setLetterSpacing(0.14f);title.setTypeface(Typeface.DEFAULT_BOLD);
+        checklistProgress=add(head,new TextView(this),0);
+        checklistProgress.setTextSize(13);checklistProgress.setTextColor(MINT);checklistProgress.setTypeface(Typeface.DEFAULT_BOLD);
+        checklistProgress.setPadding(dp(8),0,dp(4),0);
+        checklistBar=label(checklistCard,"",16,MINT);
+        checklistBody=add(checklistCard,new LinearLayout(this),0);
+        checklistBody.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout controls=row(checklistCard);
+        checklistToggle=button(controls,"Collapse",v->{
+            boolean open=checklistBody.getVisibility()==View.VISIBLE;
+            setPref("checklist_mode",open?"closed":"open");
+            refreshChecklist();
+        });
+        checklistHide=button(controls,"Hide",v->{
+            setPref("checklist_hidden","1".equals(pref("checklist_hidden","0"))?"0":"1");
+            refreshChecklist();
+        });
+    }
+    private String pref(String key,String def){
+        if(prefs==null)return def;
+        try{String v=prefs.getString(key,def);return v==null?def:v;}catch(RuntimeException e){return def;}
+    }
+    private void setPref(String key,String value){
+        if(prefs==null)return;
+        try{prefs.edit().putString(key,value).apply();}catch(RuntimeException ignored){}
+    }
+    private boolean installedEnabled(String id){
+        return availability(id)==2;
+    }
+    private int[] fleetCore(){
+        String[] core=SetupChecklist.coreFleet("ROOTED".equals(Edition.NAME));
+        int installed=0;
+        for(String id:core){
+            boolean ok=installedEnabled(id);
+            if(!ok&&SetupChecklist.isKeyboard(id))ok=installedEnabled("com.victorious.keyboard");
+            if(ok)installed++;
+        }
+        return new int[]{installed,core.length};
+    }
+    private void refreshChecklist(){
+        if(checklistCard==null||checklistBody==null)return;
+        boolean hidden="1".equals(pref("checklist_hidden","0"));
+        ViewGroup head=(ViewGroup)checklistProgress.getParent();
+        for(int i=0;i<head.getChildCount();i++)head.getChildAt(i).setVisibility(hidden?View.GONE:View.VISIBLE);
+        checklistBar.setVisibility(hidden?View.GONE:View.VISIBLE);
+        checklistToggle.setVisibility(hidden?View.GONE:View.VISIBLE);
+        checklistHide.setText(hidden?"Show Setup Checklist":"Hide");
+        if(hidden){checklistBody.setVisibility(View.GONE);return;}
+        boolean home=false;
+        try{home=getPackageName().equals(defaults.current(Defaults.HOME));}catch(RuntimeException ignored){}
+        int play=availability(PLAY);
+        boolean store=play==2||availability(AURORA)==2||availability(FDROID)==2;
+        String storeDetail=play==2?"Google Play ready":store?"Aurora / F-Droid ready":play==1?"Google Play disabled":"not set up";
+        int[] core=fleetCore();
+        boolean bug="1".equals(pref("bugtest_run","0"));
+        boolean[] done=SetupChecklist.evaluate(home,store,core[0],core[1],bug);
+        checklistProgress.setText(SetupChecklist.progress(done));
+        checklistProgress.setTextColor(SetupChecklist.allReady(done)?dev.victorious.tools.Theme.OK:MINT);
+        checklistBar.setText(SetupChecklist.bar(done)+(SetupChecklist.allReady(done)?"   All set":""));
+        boolean open=SetupChecklist.expanded(pref("checklist_mode","auto"),done);
+        checklistBody.removeAllViews();
+        checklistBody.setVisibility(open?View.VISIBLE:View.GONE);
+        checklistToggle.setText(SetupChecklist.toggleLabel(open));
+        if(!open)return;
+        String[] details={home?"DreamOS is your home screen":"tap to choose DreamOS",storeDetail,
+            SetupChecklist.fleetDetail(core[0],core[1]),bug?"done":"tap to run"};
+        Runnable[] taps={()->defaults.show(),()->showStores(),()->fleet.show(),()->showBugTest()};
+        for(int i=0;i<SetupChecklist.STEPS;i++){
+            boolean ok=done[i];
+            TextView item=label(checklistBody,SetupChecklist.rowText(i,ok,details[i]),14,ok?dev.victorious.tools.Theme.OK:WHITE);
+            item.setPadding(dp(10),dp(9),dp(10),dp(9));
+            item.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x4400e5ff),neonCard(0xff111827,dev.victorious.tools.Theme.LINE),null));
+            Runnable tap=taps[i];
+            item.setOnClickListener(v->tap.run());
+            item.setContentDescription(SetupChecklist.TITLES[i]+(ok?", ready":", not ready yet")+". Opens "+SetupChecklist.ACTIONS[i]);
+        }
+    }
+    /** Store step: open Google Play when it is ready, otherwise the Google Play setup dialog. */
+    private void showStores(){
+        if(availability(PLAY)==2){launchStore(PLAY);return;}
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this).setTitle("App stores")
+            .setMessage("Google Play: "+(availability(PLAY)==1?"disabled or suspended":"not installed")
+                +"\nAurora Store: "+(availability(AURORA)==2?"ready":"not ready")
+                +"\nF-Droid: "+(availability(FDROID)==2?"ready":"not ready")
+                +"\n\nShut down this VM. In VMOS+ open VM settings → Plugins, enable Google Services, wait for installation, save and restart the VM. Aurora and F-Droid also work without Google Play.")
+            .setPositiveButton("Google Play setup",(d,w)->launchStore(PLAY))
+            .setNegativeButton("Close",null));
+    }
+
     /** Called by Control Center (reflection keeps shared code independent of the guest). */
-    public void showBugTest(){SelfCheck.show(this);}
+    public void showBugTest(){setPref("bugtest_run","1");SelfCheck.show(this);refreshChecklist();}
     @Override protected void onDestroy(){edition.stop();super.onDestroy();}
 }
