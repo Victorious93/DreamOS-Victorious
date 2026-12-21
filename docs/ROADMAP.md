@@ -66,3 +66,9 @@ Revised order (all "planned" unless marked):
 - 0.3.0 (PR #4) moved the virtual target to VMOS+ global 1.2.3.3 with the Android 15 ARM64 reference image (build 20030), keeping the original 7z intact. Added offline reference checks, the DreamOS Home Standard/Rooted guest packages and a host setup dashboard test build. 68 host tests pass in CI.
 - CI now also compiles the guest and host Java against Android platform 35 (compile only).
 - Next gate is a device test on an ARM64 phone: the numbered checks in guest/README.md and host/README.md. No ROM, image or boot test exists yet.
+
+## Planned after ARM64 import and boot verification — guest resource profiles
+
+Offer Balanced, Battery Saver and Performance presets per guest. Detect which CPU and memory controls the runtime exposes and show unavailable controls explicitly. Keep settings local to the guest and separate from the Standard/Rooted choice. Never change host kernel settings as a fallback.
+
+Preview limits and save the prior values before applying. Verify by reading them back. Test switching guests, stopping a session, crash recovery and a runtime with no controls. Confirm that the host and second guest retain their original settings.
