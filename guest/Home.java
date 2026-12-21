@@ -31,6 +31,8 @@ public final class Home extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if((code==SAVE_PINS||code==LOAD_PINS)&&result==RESULT_OK&&data!=null)
+            transferLayout(code==SAVE_PINS,data.getData());
         if(code==dev.victorious.tools.Export.REQUEST)
             exporter.finish(result==RESULT_OK && data!=null?data.getData():null);
     }
@@ -184,6 +186,7 @@ public final class Home extends Activity {
         bug.setTextColor(MAGENTA);
         bug.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x44ff2bd6),neonCard(0xff1a1230,0xff5a2070),null));
         button(row(body),"Default apps   •   Use your Victorious apps",v->defaults.show());
+        button(row(body),"Pinned apps   •   Back up or restore",v->pinOptions());
         button(row(body),"Fleet Manager   •   Apps and updates",v->fleet.show());
         buildChecklist(body);
         LinearLayout stores=panel(body);
@@ -321,6 +324,75 @@ public final class Home extends Activity {
         TextView h=label(list,text,12,color);
         h.setLetterSpacing(0.14f);h.setTypeface(Typeface.DEFAULT_BOLD);
         h.setPadding(dp(6),dp(10),0,dp(2));
+    }
+
+    private static final int SAVE_PINS=921, LOAD_PINS=922;
+    private boolean transferring;
+    private void pinOptions(){
+        if(transferring){toast("A layout transfer is in progress");return;}
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this)
+            .setTitle("Pinned apps")
+            .setMessage("Save the order of your pinned apps or restore it in either edition. The file lists package names only. It contains no apps, data or permissions.")
+            .setPositiveButton("Back up",(d,w)->pickLayout(true))
+            .setNeutralButton("Restore",(d,w)->pickLayout(false))
+            .setNegativeButton("Cancel",null));
+    }
+    private void pickLayout(boolean save){
+        if(save&&pins.isEmpty()){toast("Hold an app and choose Pin to Top first");return;}
+        Intent i=new Intent(save?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType(save?"application/octet-stream":"*/*");
+        if(save)i.putExtra(Intent.EXTRA_TITLE,"DreamOS-"+Edition.NAME+".pins");
+        try{startActivityForResult(i,save?SAVE_PINS:LOAD_PINS);}
+        catch(RuntimeException e){toast("No document picker is available");}
+    }
+    private void transferLayout(boolean save,android.net.Uri uri){
+        if(transferring||uri==null||!"content".equals(uri.getScheme()))return;
+        transferring=true;
+        PinStore snapshot=PinStore.decode(pins.encode());
+        new Thread(()->{
+            try{
+                if(save){
+                    byte[] data=PinBackup.pack(snapshot);
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        if(out==null)throw new java.io.IOException();
+                        out.write(data);
+                    }
+                }
+                final PinStore restored;
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    restored=PinBackup.read(in);
+                }
+                if(save&&!snapshot.list().equals(restored.list()))throw new java.io.IOException();
+                runOnUiThread(()->{
+                    transferring=false;
+                    if(isDestroyed()||isFinishing())return;
+                    if(save)toast("Saved and verified "+snapshot.size()+" pins");
+                    else previewLayout(restored);
+                });
+            }catch(java.io.IOException | RuntimeException e){
+                runOnUiThread(()->{
+                    transferring=false;
+                    if(!isDestroyed()&&!isFinishing())toast(save?"Could not verify the backup. Retry in Downloads.":"Choose a valid DreamOS .pins file. Your pins are unchanged.");
+                });
+            }
+        },"DreamLayout").start();
+    }
+    private void previewLayout(PinStore incoming){
+        Set<String> visible=new HashSet<>();
+        for(ResolveInfo a:apps)visible.add(a.activityInfo.packageName);
+        StringBuilder message=new StringBuilder("Replace "+pins.size()+" current pins with "+incoming.size()+"? Missing apps stay hidden until installed.\n");
+        for(String id:incoming.list())message.append("\n").append(id).append(visible.contains(id)?"":" (missing)");
+        dev.victorious.tools.Theme.show(dev.victorious.tools.Theme.dialog(this)
+            .setTitle("Restore pinned apps?").setMessage(message)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Replace pins",(d,w)->{
+                prefs.edit().putString("pins",incoming.encode()).apply();
+                pins=incoming;
+                chip=AppFilter.ALL;
+                query.setText("");
+                render();
+                toast("Restored "+pins.size()+" pins");
+            }));
     }
 
     private void savePins(){

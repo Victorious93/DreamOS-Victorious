@@ -33,7 +33,7 @@ for edition in standard rooted; do
     fi
     "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
     javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
-        guest/Home.java guest/Fleet.java guest/FleetPolicy.java guest/Defaults.java guest/SelfCheck.java guest/PinStore.java guest/SetupChecklist.java guest/AppFilter.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java "guest/$edition/Edition.java"
+        guest/Home.java guest/Fleet.java guest/FleetPolicy.java guest/Defaults.java guest/SelfCheck.java guest/PinStore.java guest/PinBackup.java guest/SetupChecklist.java guest/AppFilter.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java "guest/$edition/Edition.java"
     jar cf "$out/app.jar" -C "$out/classes" .
     "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
     [[ -s $out/dex/classes.dex ]]
@@ -63,8 +63,9 @@ java -cp "$host/classes" dev.victorious.dreamos.host.BundleConfigTest
 javac --release 11 -cp "$host/classes" -d "$host/classes" tests/PreFlightTest.java
 java -cp "$host/classes" dev.victorious.dreamos.host.PreFlightTest
 
-javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/PinStoreTest.java tests/SetupChecklistTest.java
+javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/PinStoreTest.java tests/PinBackupTest.java tests/SetupChecklistTest.java
 java -cp "$work/standard/classes" dev.victorious.dreamos.home.PinStoreTest
+java -cp "$work/standard/classes" dev.victorious.dreamos.home.PinBackupTest
 java -cp "$work/standard/classes" dev.victorious.dreamos.home.SetupChecklistTest
 
 javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/AppFilterTest.java
