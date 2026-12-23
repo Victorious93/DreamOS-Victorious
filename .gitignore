@@ -16,3 +16,8 @@ local.properties
 # Pinned fleet inputs that CI cannot download without a token (see guest/fleet-inputs/README.md)
 !guest/fleet-inputs/ShizukuV.apk
 !guest/fleet-inputs/VictorRoot.apk
+
+# Private Android signing material
+*.p12
+*.pfx
+*.pass

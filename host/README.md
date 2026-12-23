@@ -55,3 +55,24 @@ java -cp build/check dev.victorious.dreamos.host.RomCheckTest "$ROM_PATH"
 ## Single-App Dual-ROM All-in-One builds
 
 To bundle the verified Android 15 ROM directly inside the host APK (`DREAMOS_ROM=...`) or build a focused single-edition APK (`DREAMOS_EDITION=dual|standard|rooted`), see [docs/ALL_IN_ONE_APP.md](../docs/ALL_IN_ONE_APP.md).
+
+## Repeatable dual-edition signing on Linux
+
+Use a trusted checkout, JDK 17, Python 3.10+ with assertions enabled, Android SDK platform 35 and build tools 36.0.0. Set ANDROID_HOME, VMOS_BASE and FLEET_APKS to absolute paths as in the build instructions. Keep these inputs and the signing directory on a persistent machine. Run from the repository root.
+
+```bash
+keys="$HOME/.local/share/dreamos/signing"
+python3 host/signed_build.py init "$keys"
+python3 host/signed_build.py build "$keys" --first --out "$HOME/DreamOS-01.apk"
+```
+
+Initialize once. Enter separate strong passwords at the prompts. Back up the entire private directory in encrypted storage and save passwords in a password manager. Never commit the keys or upload them to CI artifacts. The two certificate hashes detect accidental key replacement. Protect this file alongside the keys. For unattended local builds use HOST_PASSWORD and DREAMOS_PASSWORD from a secret store.
+
+For the next build use the exact previous dual APK. Keep it outside the build folder.
+
+```bash
+python3 host/signed_build.py check "$keys" --previous "$HOME/DreamOS-01.apk"
+python3 host/signed_build.py build "$keys" --previous "$HOME/DreamOS-01.apk" --out "$HOME/DreamOS-02.apk"
+```
+
+The update command verifies the previous host and both nested guest APKs before compiling. It checks the candidate again and refuses lower version codes or an existing destination. Equal codes are allowed for local rebuilds. Keep the previous APK and back up the VM before device testing. This check cannot recover lost keys, validate the actual installed packages or prove that VM data survives an upgrade. Guest installation remains manual. Existing CI builds use temporary keys and are unsuitable as an update series.
