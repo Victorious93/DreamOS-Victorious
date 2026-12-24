@@ -98,6 +98,20 @@ final class Fleet {
             if(file!=null&&installed)certificate=digest==null?"Unknown":file[4].equals(digest)?"Matches included APK":"Different";
         }
     }
+    private String bridge(Status s){
+        return BridgePolicy.status(s.state,s.disabled,BridgeProvider.connected());
+    }
+    private void watchBridge(LinearLayout item,Status s){
+        TextView label=h.label(item,bridge(s),13,Home.DIM);
+        label.post(new Runnable(){
+            public void run(){
+                if(!label.isAttachedToWindow())return;
+                String text=bridge(s);
+                if(!text.contentEquals(label.getText()))label.setText(text);
+                label.postDelayed(this,1500);
+            }
+        });
+    }
     void show(){
         load();
         ScrollView scroll=new ScrollView(h);
@@ -129,6 +143,7 @@ final class Fleet {
             h.label(item,s.state.label+(s.disabled?" · Disabled":""),
                     14,color);
             if(s.installed)h.label(item,s.local,13,Home.DIM);
+            if("ShizukuV".equals(app[0]))watchBridge(item,s);
             item.setOnClickListener(v->{dialog.dismiss();select(app);});
             item.setFocusable(true);
         }
@@ -168,6 +183,7 @@ final class Fleet {
             }
             String detail=s.state.label+(s.installed?" · installed "+s.local:" · not installed");
             if(!s.certificate.isEmpty())detail+=" · signer "+s.certificate.toLowerCase(Locale.ROOT);
+            if("ShizukuV".equals(app[0]))detail+=" · "+bridge(s);
             out.add(new String[]{st,app[0],detail});
         }
         return out;
@@ -179,6 +195,7 @@ final class Fleet {
         String msg=s.state.label+"\n"+id+"\n\nDevice · "+s.local;
         if(!s.included.isEmpty())msg+="\nIncluded · "+s.included;
         if(!s.certificate.isEmpty())msg+="\nSigning certificate · "+s.certificate;
+        if("ShizukuV".equals(app[0]))msg+="\n"+bridge(s);
         msg+="\n\n"+app[3];
         if(s.installed)dialog.setNeutralButton("App info",(d,w)->h.details(id));
         if(s.state==State.DIFFERENT){

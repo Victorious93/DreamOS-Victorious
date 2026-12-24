@@ -33,6 +33,11 @@
         <package android:name="com.topjohnwu.magisk"/>
     </queries>
     <application android:label="DreamOS" android:icon="@drawable/mark" android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        <meta-data android:name="com.victorious.shizukuv.client.SUPPORT" android:value="true"/>
+        <provider android:name="dev.victorious.dreamos.home.BridgeProvider"
+            android:authorities="dev.victorious.dreamos.home.shizukuv"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL"
+            android:exported="true" android:multiprocess="false"/>
         <activity android:name="dev.victorious.dreamos.home.Home" android:exported="true" android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
