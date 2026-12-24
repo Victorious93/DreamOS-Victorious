@@ -13,7 +13,7 @@ tmp="$work/$edition"
 mkdir -p "$tmp/classes" "$tmp/dex" ../build
 "$bt/aapt2" compile --dir res -o "$tmp/res.zip"
 if [[ $edition = standard ]]; then
-    sed -e '/com.victorious.victorroot/d' -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' -e '/com.topjohnwu.magisk/d' -e 's/label="DreamOS"/label="DreamOS Standard"/' AndroidManifest.xml > "$tmp/AndroidManifest.xml"
+    sed -e 's/dev[.]victorious[.]dreamos[.]home[.]shizukuv/dev.victorious.dreamos.standard.shizukuv/' -e '/com.victorious.victorroot/d' -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' -e '/com.topjohnwu.magisk/d' -e 's/label="DreamOS"/label="DreamOS Standard"/' AndroidManifest.xml > "$tmp/AndroidManifest.xml"
 else
     sed 's/label="DreamOS"/label="DreamOS Rooted"/' AndroidManifest.xml > "$tmp/AndroidManifest.xml"
 fi
@@ -24,7 +24,7 @@ for app in ShizukuV VictorFiles VictorGPS VictorSMS VictoriousKeyboard VictorSui
 done
 python3 catalog.py "$tmp/assets/dreamos" "$bt" "$edition"
 "$bt/aapt2" link -A "$tmp/assets" -0 apk --manifest "$tmp/AndroidManifest.xml" -I "$sdk" -o "$tmp/app.apk" "$tmp/res.zip"
-javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java FleetPolicy.java Defaults.java SelfCheck.java PinStore.java PinBackup.java SetupChecklist.java AppFilter.java ../shared/Export.java ../shared/ControlCenter.java ../shared/Theme.java ../shared/BugReport.java "$edition/Edition.java"
+javac -encoding UTF-8 --release 11 -classpath "$sdk" -d "$tmp/classes" Home.java Fleet.java FleetPolicy.java BridgePolicy.java BridgeProvider.java BinderContainer.java Defaults.java SelfCheck.java PinStore.java PinBackup.java SetupChecklist.java AppFilter.java ../shared/Export.java ../shared/ControlCenter.java ../shared/Theme.java ../shared/BugReport.java "$edition/Edition.java"
 jar cf "$tmp/app.jar" -C "$tmp/classes" .
 "$bt/d8" --lib "$sdk" --min-api 35 --output "$tmp/dex" "$tmp/app.jar"
 jar uf "$tmp/app.apk" -C "$tmp/dex" classes.dex
