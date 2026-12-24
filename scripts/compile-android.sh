@@ -21,7 +21,7 @@ for edition in standard rooted; do
     mkdir -p "$out/classes" "$out/dex"
     # Same manifest transformation as guest/build.sh.
     if [[ $edition = standard ]]; then
-        sed -e '/com.victorious.victorroot/d' -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' \
+        sed -e 's/dev[.]victorious[.]dreamos[.]home[.]shizukuv/dev.victorious.dreamos.standard.shizukuv/' -e '/com.victorious.victorroot/d' -e 's/package="dev.victorious.dreamos.home"/package="dev.victorious.dreamos.standard"/' \
             -e '/com.topjohnwu.magisk/d' -e 's/label="DreamOS"/label="DreamOS Standard"/' \
             guest/AndroidManifest.xml > "$out/AndroidManifest.xml"
         if grep -q 'com.topjohnwu.magisk' "$out/AndroidManifest.xml"; then
@@ -32,8 +32,13 @@ for edition in standard rooted; do
         sed 's/label="DreamOS"/label="DreamOS Rooted"/' guest/AndroidManifest.xml > "$out/AndroidManifest.xml"
     fi
     "$bt/aapt2" link --manifest "$out/AndroidManifest.xml" -I "$sdk" -o "$out/unsigned.apk" "$work/res.zip"
+    "$bt/aapt2" dump xmltree "$out/unsigned.apk" --file AndroidManifest.xml > "$out/manifest.txt"
+    authority=dev.victorious.dreamos.home.shizukuv
+    if [[ $edition == standard ]]; then authority=dev.victorious.dreamos.standard.shizukuv; fi
+    grep -Fq "$authority" "$out/manifest.txt"
+    grep -Fq "android.permission.INTERACT_ACROSS_USERS_FULL" "$out/manifest.txt"
     javac -encoding UTF-8 --release 11 -Xlint:-options -classpath "$sdk" -d "$out/classes" \
-        guest/Home.java guest/Fleet.java guest/FleetPolicy.java guest/Defaults.java guest/SelfCheck.java guest/PinStore.java guest/PinBackup.java guest/SetupChecklist.java guest/AppFilter.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java "guest/$edition/Edition.java"
+        guest/Home.java guest/Fleet.java guest/FleetPolicy.java guest/BridgePolicy.java guest/BridgeProvider.java guest/BinderContainer.java guest/Defaults.java guest/SelfCheck.java guest/PinStore.java guest/PinBackup.java guest/SetupChecklist.java guest/AppFilter.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java "guest/$edition/Edition.java"
     jar cf "$out/app.jar" -C "$out/classes" .
     "$bt/d8" --lib "$sdk" --min-api 35 --output "$out/dex" "$out/app.jar"
     [[ -s $out/dex/classes.dex ]]
@@ -51,8 +56,9 @@ echo "host: Java compiled, DEX built"
 javac --release 11 -cp "$host/classes" -d "$host/classes" tests/RomCheckTest.java
 java -cp "$host/classes" dev.victorious.dreamos.host.RomCheckTest
 
-javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/FleetPolicyTest.java
+javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/FleetPolicyTest.java tests/BridgePolicyTest.java
 java -cp "$work/standard/classes" dev.victorious.dreamos.home.FleetPolicyTest
+java -cp "$work/standard/classes" dev.victorious.dreamos.home.BridgePolicyTest
 
 javac --release 11 -cp "$host/classes" -d "$host/classes" tests/BugReportTest.java
 java -cp "$host/classes" dev.victorious.tools.BugReportTest

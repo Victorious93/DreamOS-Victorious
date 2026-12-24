@@ -91,3 +91,11 @@ Open Control Center for the launcher process CPU and proportional memory (PSS), 
 In DreamOS Home, hold an app and choose **Pin to Top**. Open **Pinned apps → Back up** and save the layout in Downloads. Wait for verification, then copy the .pins file outside the guest before replacing a VM. In either edition, choose **Pinned apps → Restore**, review the package names and select **Replace pins**. Cancel preserves your existing layout. Missing apps remain hidden until installed.
 
 The layout contains up to 48 ordered package names in plain text with a binary SHA-256 checksum for corruption detection. Keep it private. It contains no installed apps, app data, system settings, service permissions or Magisk grants. Use a separate VM backup to preserve those.
+
+## ShizukuV connection status
+
+In either guest, open Fleet Manager and select ShizukuV. The list refreshes the connection indicator while displayed. Bug Test records a snapshot. The bundled APK must be installed in the guest and started separately. A missing connection can also mean Binder delivery has not happened yet. Reopen Fleet Manager after installing, updating or enabling the manager.
+
+The receiver follows [ShizukuV's Binder delivery protocol](https://github.com/Victorious93/ShizukuV/blob/8c8261a518d0b9578d81a1ae32c8081b51031a39/server/src/main/java/rikka/shizuku/server/ShizukuService.java). Each guest package has its own provider authority. DreamOS accepts the sendBinder method from shell or root through a permission-protected provider, checks the service descriptor and ping, then watches for Binder death. The UI also checks the manager against the bundled signer. No client permissions are requested and no commands are issued. A connected indicator does not prove root availability or access for any other app.
+
+Device validation still needed on Android 15 ARM64. Check the initial missing state, install the bundled manager, start its service, verify the connected state, stop the service and check that the indicator clears. Restart it and repeat in the other edition. Confirm that no access prompt or grant appears for DreamOS Home.
