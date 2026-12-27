@@ -15,7 +15,11 @@ Shared fleet standard: [victorious-fleet CLAUDE.md](https://github.com/Victoriou
 
 Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
 
-- No open issue is filed. Read `README.md` and the open pull requests, then pick the next unfinished item recorded there and name it in your pull request.
+- Phase 2 — reference Android build [PLANNED] (from `docs/ROADMAP.md`)
+- Phase 3 — DreamOS settings and policies [PLANNED] (from `docs/ROADMAP.md`)
+- Phase 4 — physical-device ROM [PLANNED] (from `docs/ROADMAP.md`)
+- Phase 5 — VMOS / vPhone compatibility [PLANNED] (from `docs/ROADMAP.md`)
+- Phase 6 — release engineering [PLANNED] (from `docs/ROADMAP.md`)
 
 ## Fleet rules for coding agents
 
