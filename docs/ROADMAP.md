@@ -72,3 +72,9 @@ Revised order (all "planned" unless marked):
 Offer Balanced, Battery Saver and Performance presets per guest. Detect which CPU and memory controls the runtime exposes and show unavailable controls explicitly. Keep settings local to the guest and separate from the Standard/Rooted choice. Never change host kernel settings as a fallback.
 
 Preview limits and save the prior values before applying. Verify by reading them back. Test switching guests, stopping a session, crash recovery and a runtime with no controls. Confirm that the host and second guest retain their original settings.
+
+## 2026-12-27 · Fleet Guide update for DreamOS
+
+[Certain] The lightweight dashboard now offers **Download and verify**. Choose Downloads, stay on the dashboard and wait for saved-file verification. Use **Launch Engine → New VM → Local** and select that .7z. For an existing download, choose **Check file**. Use the same Android 15 image for each edition in a separate VM. The Rooted ZIP goes into guest Magisk only.
+
+Next test on ARM64 hardware with a clean test installation. Confirm the picker, partial download recovery, local import, first boot and independent Standard and Rooted setup. Keep existing VM backups intact.

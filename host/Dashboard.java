@@ -18,14 +18,14 @@ public final class Dashboard extends Activity {
     static final int BG=dev.victorious.tools.Theme.BG, CARD=dev.victorious.tools.Theme.CARD, INK=dev.victorious.tools.Theme.TEXT,
         SUB=dev.victorious.tools.Theme.DIM, MINT=dev.victorious.tools.Theme.CYAN, LILAC=dev.victorious.tools.Theme.MAGENTA;
     static final String ROM="https://github.com/vmos-dev/vmos-plus-roms/releases/download/vmos-vmos-plus-file-47-1707e3e9bcf9/vmos-api35-arm64-user-20030.7z";
-    static final int REQ_CHECK_FILE=812, REQ_SAVE_RECOVERED=813, REQ_SAVE_BUILTIN=814;
+    static final int REQ_CHECK_FILE=812, REQ_SAVE_RECOVERED=813, REQ_SAVE_BUILTIN=814, REQ_DOWNLOAD=815;
 
     final Export exporter=new Export(this);
     BundleConfig bundle=BundleConfig.defaults();
     TextView info,check,embeddedStatus,preflightStatus;
     Button preflight;
     boolean preflightRunning;
-    Button choose,saveRom,saveBuiltIn;
+    Button choose,saveRom,saveBuiltIn,downloadButton;
     File recovered;
     volatile boolean cancelling;
     volatile boolean cancellingBuiltIn;
@@ -162,7 +162,7 @@ public final class Dashboard extends Activity {
         title(words,bundle.romEmbedded?"All-in-One Android 15 ROM":"DreamOS Boot Hub",22,INK,6);
         line(words,bundle.romEmbedded
             ?"Build 20030 (818 MiB) is packed inside this app. Save it once, then import into VMOS+ for your ROMs."
-            :"Lightweight host build. Use Get ROM or Check file below, or build with DREAMOS_ROM to embed the ROM.",14,0xffc1dce1,6);
+            :"Save and verify build 20030 below. Then choose New VM → Local in VMOS+ and select the verified .7z.",14,0xffc1dce1,6);
         band.addView(new Layers(this),new FrameLayout.LayoutParams(d(100),d(88),Gravity.END|Gravity.CENTER_VERTICAL));
 
         if(bundle.romEmbedded){
@@ -181,8 +181,28 @@ public final class Dashboard extends Activity {
             button(hero,"Launch Engine    ->",MINT,v->manager());
         }
 
+        LinearLayout rom=card(p);
+        title(rom,"Step 1   •   Android 15 ARM64",17,INK,0);
+        check=line(rom,"Choose Downloads and keep this screen open. Already have the .7z? Tap Check file.",14,SUB,6);
+        if(!bundle.romEmbedded)downloadButton=button(rom,"Download and verify  ·  818 MiB",MINT,v->requestDownload());
+        LinearLayout actions=group(rom,false,14);
+        button(actions,"Get ROM",0xff253b50,v->go(new Intent(Intent.ACTION_VIEW,Uri.parse(ROM))));
+        choose=button(actions,"Check file",0xff253b50,v->{
+            if(running){cancelling=true;choose.setEnabled(false);return;}
+            if(exportingBuiltIn){Toast.makeText(this,"Finish saving the built-in ROM first.",Toast.LENGTH_SHORT).show();return;}
+            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),REQ_CHECK_FILE);}
+            catch(RuntimeException e){check.setText("No Android document picker found.");}
+        });
+        saveRom=button(rom,"Save recovered .7z",MINT,v->{
+            try{
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
+                    .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),REQ_SAVE_RECOVERED);
+            }catch(RuntimeException e){check.setText("No document picker available.");}
+        });
+        saveRom.setVisibility(View.GONE);
         // Focused ROM Boot Hub section
-        title(p,bundle.isDual()?"Your DreamOS ROMs":"Your DreamOS ROM",21,INK,22);
+        title(p,bundle.isDual()?"Step 2   •   Choose an edition":"Step 2   •   Set up your guest",21,INK,22);
         line(p,bundle.isDual()
             ?"Run Non-Rooted and Rooted side by side in separate VMs inside this app."
             :"Focused single-edition build ("+bundle.editionLabel()+").",14,SUB,5);
@@ -202,25 +222,6 @@ public final class Dashboard extends Activity {
             +(bundle.romEmbedded?"the built-in ROM":"the DreamOS bundle")+" before you save or import.",14,SUB,6);
         preflight=button(pre,bundle.romEmbedded?"Run Pre-Flight Check (verifies built-in ROM)":"Run Pre-Flight Check",0xff253b50,v->runPreFlight());
 
-        LinearLayout rom=card(p);
-        title(rom,"Android 15   /   ARM64 Verifier",17,INK,0);
-        check=line(rom,"Build 20030  ·  818 MiB  ·  Verify or recover an external .7z",14,SUB,6);
-        LinearLayout actions=group(rom,false,14);
-        button(actions,"Get ROM",0xff253b50,v->go(new Intent(Intent.ACTION_VIEW,Uri.parse(ROM))));
-        choose=button(actions,"Check file",0xff253b50,v->{
-            if(running){cancelling=true;choose.setEnabled(false);return;}
-            if(exportingBuiltIn){Toast.makeText(this,"Finish saving the built-in ROM first.",Toast.LENGTH_SHORT).show();return;}
-            try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),REQ_CHECK_FILE);}
-            catch(RuntimeException e){check.setText("No Android document picker found.");}
-        });
-        saveRom=button(rom,"Save recovered .7z",MINT,v->{
-            try{
-                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                    .setType("application/x-7z-compressed").addCategory(Intent.CATEGORY_OPENABLE)
-                    .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),REQ_SAVE_RECOVERED);
-            }catch(RuntimeException e){check.setText("No document picker available.");}
-        });
-        saveRom.setVisibility(View.GONE);
         File[] old=getCacheDir().listFiles((dir,name)->name.startsWith("dream-recover-"));
         if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
 
@@ -247,6 +248,7 @@ public final class Dashboard extends Activity {
             return;
         }
         if(running || exportingBuiltIn)return;
+        if(code==REQ_DOWNLOAD){download(uri);return;}
         if(code==REQ_SAVE_RECOVERED){
             if(recovered==null){check.setText("Check the ZIP again to prepare a verified copy.");return;}
             File file=recovered;
@@ -276,6 +278,40 @@ public final class Dashboard extends Activity {
         setBusy(true,"Reading the selected file…");
         new Thread(()->inspect(uri),"DreamROM").start();
     }
+    void requestDownload(){
+        if(running||exportingBuiltIn)return;
+        try{
+            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/x-7z-compressed")
+                .putExtra(Intent.EXTRA_TITLE,"vmos-api35-arm64-user-20030.7z"),REQ_DOWNLOAD);
+        }catch(RuntimeException e){check.setText("No document picker. Use Get ROM to download in your browser.");}
+    }
+    void download(Uri uri){
+        discard();
+        cancelling=false;
+        setBusy(true,"Connecting to GitHub…");
+        new Thread(()->{
+            String msg;
+            try{
+                RomCheck.State state;
+                try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new IOException();
+                    state=RomDownload.fetch(out,()->closed||cancelling,pct->{
+                        if(closed||cancelling)throw new InterruptedIOException();
+                        runOnUiThread(()->{if(!closed)check.setText("Downloading Android 15  ·  "+pct+"%");});
+                    });
+                }
+                if(closed||cancelling)throw new InterruptedIOException();
+                msg=state==RomCheck.State.VERIFIED?verifyDestination(uri,false):
+                    "Download failed verification ("+state+"). Delete the incomplete file and retry.";
+            }catch(IOException|RuntimeException e){
+                msg=cancelling?"Cancelled. Delete the partial download before retrying.":
+                    "Download interrupted. Check your connection and free space. Delete any partial file, then retry or use Get ROM.";
+            }
+            final String result=msg;
+            runOnUiThread(()->{if(!closed)setBusy(false,result);});
+        },"DreamDownload").start();
+    }
     void setBuiltInBusy(boolean busy,String message){
         exportingBuiltIn=busy;
         if(saveBuiltIn!=null){
@@ -288,7 +324,7 @@ public final class Dashboard extends Activity {
         RomCheck.State state;
         try(InputStream saved=getContentResolver().openInputStream(uri)){
             state=RomCheck.verifySaved(saved,pct->{
-                if(closed || (builtIn && cancellingBuiltIn))throw new InterruptedIOException();
+                if(closed || (builtIn?cancellingBuiltIn:cancelling))throw new InterruptedIOException();
                 runOnUiThread(()->{
                     if(!closed)(builtIn?embeddedStatus:check).setText("Verifying saved ROM  ·  "+pct+"%");
                 });
@@ -338,6 +374,7 @@ public final class Dashboard extends Activity {
     }
     void setBusy(boolean busy,String message){
         running=busy;
+        if(downloadButton!=null)downloadButton.setEnabled(!busy);
         choose.setText(busy?"Cancel":"Check file");
         choose.setEnabled(true);
         check.setText(message);
