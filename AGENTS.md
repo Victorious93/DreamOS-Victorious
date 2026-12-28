@@ -46,6 +46,8 @@ Handoff: when a ChatGPT draft needs hardening, tests, or review, add it as a Cla
 
 ## Roadmap / Status
 
+- [Certain] Lightweight host supports direct Android 15 download, stream validation and saved-file verification. Test the Android picker, cancellation, VMOS+ Local import and first boot on ARM64. Keep root and Google Services optional.
+
 ### Open tasks (from the previous AGENTS.md)
 
 Concrete work an agent can pick up. Re-check the default branch, open pull requests, and these sources before starting, because another agent may already be on the item.
@@ -55,6 +57,8 @@ Concrete work an agent can pick up. Re-check the default branch, open pull reque
 Keep this section current: check off or remove items when they ship, and add new ones as they come up.
 
 ## Changelog
+
+- 2026-12-27 — Victorious added guided ROM download and verification to the lightweight host. Fleet Guide handoff is in docs/ROADMAP.md. Device checks remain open.
 
 Running dated log. Newest at top. Add an entry every time a feature ships, new code lands, or a PR merges.
 

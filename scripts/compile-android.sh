@@ -47,14 +47,15 @@ done
 
 host="$work/host"
 mkdir -p "$host/classes" "$host/dex"
-javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/BundleConfig.java host/Dashboard.java host/RomCheck.java host/PreFlight.java host/HostSelfCheck.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java
+javac -encoding UTF-8 --release 11 -Xlint:-options -cp "$sdk" -d "$host/classes" host/BundleConfig.java host/Dashboard.java host/RomDownload.java host/RomCheck.java host/PreFlight.java host/HostSelfCheck.java shared/Export.java shared/ControlCenter.java shared/Theme.java shared/BugReport.java
 jar cf "$host/ui.jar" -C "$host/classes" .
 "$bt/d8" --min-api 26 --lib "$sdk" --output "$host/dex" "$host/ui.jar"
 [[ -s $host/dex/classes.dex ]]
 echo "host: Java compiled, DEX built"
 
-javac --release 11 -cp "$host/classes" -d "$host/classes" tests/RomCheckTest.java
+javac --release 11 -cp "$host/classes" -d "$host/classes" tests/RomCheckTest.java tests/RomDownloadTest.java
 java -cp "$host/classes" dev.victorious.dreamos.host.RomCheckTest
+java -cp "$host/classes" dev.victorious.dreamos.host.RomDownloadTest
 
 javac --release 11 -cp "$work/standard/classes" -d "$work/standard/classes" tests/FleetPolicyTest.java tests/BridgePolicyTest.java
 java -cp "$work/standard/classes" dev.victorious.dreamos.home.FleetPolicyTest

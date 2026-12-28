@@ -44,6 +44,8 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the phased plan; later phases are mar
 See the [VMOS+ Android 15 reference pair and optional Magisk checks](docs/VMOS_PLUS.md).
 See [DreamOS Home](guest/README.md) for the Android 15 Standard APK and Rooted Magisk module.
 
+The lightweight dashboard can download Android 15 ARM64 build 20030 directly into Downloads and verify the saved .7z before manual import. VM boot on a phone remains unverified.
+
 See the [VMOS+ dashboard test build](host/README.md) for guest exports, ROM checks and signing limitations, and [docs/ALL_IN_ONE_APP.md](docs/ALL_IN_ONE_APP.md) for Single-App Dual-ROM All-in-One packaging.
 
 ## Requirements
